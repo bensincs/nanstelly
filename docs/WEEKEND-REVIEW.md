@@ -64,3 +64,5 @@ The second 20 are planned from what the first 20 turn up.
 **11. Where you appear to be.** Settings, Connection shows the town and country the internet sees, and whether a VPN looks to be on, by comparing that with the clock the telly is set to. It also says whether your provider is answering. Tested through a real VPN in Paris.
 
 **12. Settings.** Sections down the side: What you see, TV guide, Connection, Account, About. The guide section shows how many of your channels have listings and where they come from.
+
+**10. Speed and memory.** 44 MB with the UK, Irish and US guides, 86 MB with every streaming guide too. Names and time zones are worked out once instead of on every redraw: opening PPV (2,700 events) at a sixth of the speed of this computer went from 0.8 to 0.5 seconds, and scrolling stays smooth.
