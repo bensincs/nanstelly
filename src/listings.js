@@ -9,6 +9,7 @@ const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }, words = (s) =>
 const inside = (b, tag) => { const i = b.indexOf('<' + tag); if (i < 0) return ''; const a = b.indexOf('>', i), z = b.indexOf('</' + tag, a); return z < 0 ? '' : words(b.slice(a + 1, z)); };
 const attr = (b, name) => { const i = b.indexOf(name + '="'); return i < 0 ? '' : b.slice(i + name.length + 2, b.indexOf('"', i + name.length + 2)); };
 export function when(v) { const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?\s*(?:([+-])(\d\d)(\d\d))?/.exec(v); return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6] || 0) - (m[7] === '-' ? -1 : 1) * ((m[8] || 0) * 60 + +(m[9] || 0)) * 60e3 : NaN; }
+const badge = (url) => /\/generic|no[-_]?(logo|image)/i.test(url) ? '' : url;   // a stand-in picture is worse than the provider's own logo
 const GONE = /no longer available|channel (is|has) (now )?(closed|ceased)|^(no (information|info|data|epg|programme|program) ?(available)?|to be announced|tba|off ?air)\.?$/i;
 /** Reads XMLTV as it arrives, keeping only the next couple of days. */
 export function reader(from, to) {
@@ -45,7 +46,7 @@ export const book = {
   /** zone: which country's channels these are. UK and Irish ones are looked up together, others apart. */
   add(v, extra, zone = 'UK', stream, into = this.index) {
     const Z = zone + (stream ? '~' : '/');
-    const put = (name, c, shows, spare) => { const k = Z + key(name, true), it = { id: c.id, name: k === 'UK/BBC1' ? 'BBC One' : pretty(name, true), icon: c.icon, shows, hd: /HD/.test(c.name) }; const had = into.get(k); if (!had || !spare && !extra && it.hd && !had.hd && had.shows.length <= shows.length * 2) into.set(k, it); };
+    const put = (name, c, shows, spare) => { const k = Z + key(name, true), it = { id: c.id, name: k === 'UK/BBC1' ? 'BBC One' : pretty(name, true), icon: badge(c.icon), shows, hd: /HD/.test(c.name) }; const had = into.get(k); if (!had || !spare && !extra && it.hd && !had.hd && had.shows.length <= shows.length * 2) into.set(k, it); };
     const later = []; for (const c of v.channels) { const shows = v.shows[c.id]; if (!shows) continue; const n = guideName(c.name); if (n.home && n.home !== zone) later.push([n.name, c, shows, true]); else put(n.name, c, shows); if (n.any) later.push([n.any, c, shows, true]); } later.forEach((a) => put(...a));
     [['UK/STV', 'UK/STVCENTRAL']].forEach(([a, b]) => { const c = into.get(b); if (c && !into.has(a)) into.set(a, Object.assign({}, c, { name: '' })); });
     if (!stream) this.at = this.at ? Math.min(this.at, v.at) : v.at;

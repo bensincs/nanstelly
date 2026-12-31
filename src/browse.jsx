@@ -58,7 +58,7 @@ export function Series({ open, play, more, go }) {
 }
 function About({ item }) {
   const d = useDetails(item); if (!item) return <aside class="about" />; const ep = item.kind === 'episode', all = d.seasons ? d.seasons.reduce((n, q) => n + q.episodes.length, 0) : 0, up = d.seasons && d.seasons.reduce((a, q) => a.concat(q.episodes), []).find((e) => seen.get(e));
-  return <aside class="about"><span class="still" key={d.back || item.icon}><Picture src={d.back || item.icon} plain /></span><h1>{item.show || item.name}</h1>{ep ? <Facts all={[`Series ${item.season}, episode ${item.n}`]} /> : <Facts all={[d.year || item.year, d.genre, item.rating > 0 && `${item.rating.toFixed(1)} / 10`].filter(Boolean)} />}{ep ? <p class="count">{item.name}</p> : d.seasons ? <p class="count">{d.seasons.length} series, {all} episode{all === 1 ? '' : 's'}</p> : null}{up && <p class="count next-up">You’re on S{up.season} E{up.n}</p>}<p class="plot">{d.plot || item.plot}</p></aside>;
+  return <aside class="about"><span class="still" key={d.back || item.icon}><Picture src={d.back || item.icon} plain /></span><h1>{item.show || item.name}</h1>{ep ? <Facts all={[`Series ${item.season}, episode ${item.n}`]} /> : <Facts all={[d.year || item.year, d.genre, item.rating > 0 && `${item.rating.toFixed(1)} / 10`].filter(Boolean)} />}{ep ? <p class="count">{item.name}</p> : all > 0 ? <p class="count">{d.seasons.length} series, {all} episode{all === 1 ? '' : 's'}</p> : null}{up && <p class="count next-up">You’re on S{up.season} E{up.n}</p>}<p class="plot">{d.plot || item.plot}</p></aside>;
 }
 /** More from the same group, under a film's details. */
 export function Alike({ item, open, more }) {
