@@ -40,7 +40,10 @@ export function regionsOf(label) {
   return /^[^\p{L}\p{N}]*[A-Z0-9]{2,3}\s?[|┃]/u.test(whole) ? ['?'] : null;   // "RX| " or "8K| ": filed under something, but not a country
 }
 /** Takes "UK | " or "[EN] " off the front once it has done its job. */
-export function withoutRegion(label, group) {
+// Where a provider got a channel, in front of its name: "WOW: SKY KRIMI", "PLAY+: NPO 1", "CA EN: CBC". Some have two.
+const VIA = /^(?:WOW|PLAY\+?|T2|GO|AV|TF|VO|OR|CABEL|CABLE|GOLD|SKY|YP|DVB-T|SAT|C\+|DSTV|SG|CRB|TS|SPORTS|CA (?:EN|FR))\s*:\s*(?=\S{2})/i;
+export const withoutRegion = (label, group) => { let s = strip(label, group); if (!group) for (let n = 0; n < 2 && VIA.test(s); n++) s = strip(s.replace(VIA, '')); return s; };
+function strip(label, group) {
   const s = String(label || '').normalize('NFKC').trim().replace(/^(?:[A-Z]{2,4}-)?(?:VIP|NOW|PRIME|SPORTS|4K|8K|UHD|SKYGO|LIVE|TV|RK|TUBI|AT&T)\s*:+\s*/i, ''), m = /^[^\p{L}\p{N}]*([A-Za-z-]{2,5})\s*[^\p{L}\p{N}\s&'+.!]+\s*(?=\S)/u.exec(s); if (m && CODES[m[1].toUpperCase().replace('-', '')]) return s.slice(m[0].length).replace(/^[A-Z]{2,3}\s*:\s*/, (q) => CODES[q.replace(/\W/g, '')] ? '' : q).replace(/^[\s:;|]+/, '').trim();
   const b = /^[^\p{L}\p{N}]*([A-Z]{2,3})\s+(?=\S)/u.exec(s); return group && b && CODES[b[1]] && !SHY.test(b[1]) ? s.slice(b[0].length).trim() : s;
 }

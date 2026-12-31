@@ -52,8 +52,8 @@ export const book = {
   },
   /** Whether a guide's times can be believed: where it overlaps with ones already here, it should mostly say the same thing is on. One popular source turned out to be eight hours out. */
   agrees(v, zone, into = this.index) {
-    const at = (l, t) => { const p = l.find((q) => q.from <= t && q.to > t); return p && p.title.toLowerCase().replace(/^(new|live):?\s*|[^\p{L}\p{N}]/gu, '').slice(0, 8); }, now = Date.now(); let same = 0, both = 0;
-    for (const c of v.channels) { const mine = v.shows[c.id], k = mine && key(guideName(c.name).name, true), other = mine && into.get(zone + '/' + k); if (!other || other.shows === mine) continue; for (const t of [now, now + 3 * HOUR]) { const a = at(mine, t), b = at(other.shows, t); if (a && b) { both++; if (a === b) same++; } } if (both > 160) break; }
+    const at = (l, t) => { const p = l.find((q) => q.from <= t && q.to > t); return p && [p.title.toLowerCase().replace(/^(new|live):?\s*|[^\p{L}\p{N}]/gu, '').slice(0, 8), p.from, p.to]; }, now = Date.now(); let same = 0, both = 0;
+    for (const c of v.channels) { const mine = v.shows[c.id], k = mine && key(guideName(c.name).name, true), other = mine && into.get(zone + '/' + k); if (!other || other.shows === mine) continue; for (const t of [now, now + 3 * HOUR]) { const a = at(mine, t), b = at(other.shows, t); if (a && b) { both++; if (a[0] === b[0] || /^(EXYU|IN|CH|BE|LAT|AF|ASIA|EUR|AR)$/.test(zone) && Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 5 * 60e3) same++;   /* where one channel has titles in several languages, the same times will do */ } } if (both > 160) break; }
     return both < 12 || same / both > .45;
   },
   /** For Settings: every guide in use, how many channels it covers and when it came. */
@@ -81,7 +81,8 @@ export const book = {
     if (!this.index.size || item.show) return null; const full = item.key || key(item.raw || item.name), cut = full.indexOf('/'), zone = cut > 0 ? full.slice(0, cut) : item.zone || this.main, k = full.slice(cut + 1), Z = zone + '/', id = item.epg && key(item.epg.replace(/\.[a-z]{2,3}$/i, '').replace(/[._]/g, ' '));
     const one = (n) => this.index.get(Z + n), stream = this.index.get(zone + '~' + k), c = item.stream && stream || one(k); if (c) return c === stream ? Object.assign({}, c, { stream: true }) : c;
     if (/\+1$/.test(k)) { const b = one(k.slice(0, -2)); if (b) return Object.assign({}, b, { name: b.name && b.name + ' +1', later: HOUR }); }
-    const near = standIn(k), short = homely(k, zone), other = near && one(near) || short !== k && one(short); if (other) return Object.assign({}, other, { loose: true });
+    const hours = /^(.+)\+(\d)H$/.exec(k), then = hours && one(hours[1]); if (then) return Object.assign({}, then, { name: '', later: hours[2] * HOUR, loose: true });
+    const near = standIn(k), short = homely(k, zone), abroad = zone !== 'UK' && zone !== 'US', tv = /TV$/.test(k) ? k.slice(0, -2) : k + 'TV', other = near && one(near) || short !== k && one(short) || abroad && k.length > 3 && one(tv); if (other) return Object.assign({}, other, { loose: true });
     const by = id && id.length > 2 && one(id); return by ? Object.assign({}, by, { loose: true }) : stream ? Object.assign({}, stream, { stream: true }) : null;   // the provider's own label is often a near neighbour: good for listings, not proof of being the same channel
   },
   shows(item) { const c = this.find(item); if (!c) return null; const n = Date.now(), l = c.later || 0; const a = c.shows.filter((p) => p.to + l > n); return l ? a.map((p) => Object.assign({}, p, { from: p.from + l, to: p.to + l })) : a; },
