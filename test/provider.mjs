@@ -24,10 +24,10 @@ const art = (type, name) => {
 };
 export const log = [], born = Date.now();
 export const server = http.createServer((q, s) => {
-  const u = new URL(q.url, 'http://x'), p = u.searchParams, a = p.get('action'), send = (v, c = 200) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(v)); }; log.push(u.pathname + (a ? '?' + a : ''));
+  const u = new URL(q.url, 'http://x'), p = u.searchParams, a = p.get('action'), send = (v, c = 200) => { s.writeHead(c, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); s.end(JSON.stringify(v)); }; log.push(u.pathname + (a ? '?' + a : ''));
   if (u.pathname.startsWith('/art/')) { const [, , type, name] = u.pathname.split('/'); s.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=3600' }); return s.end(art(type, decodeURIComponent(name))); }
   const pic = (type, name) => `http://${q.headers.host}/art/${type}/${encodeURIComponent(name)}`;
-  if (u.pathname.startsWith('/epg/')) { const ie = /IE1/.test(u.pathname), uk = /UK1/.test(u.pathname); if (!ie && !uk) return send({}, 404); s.writeHead(200, { 'content-type': 'application/octet-stream' }); return s.end(gzipSync(xmltv(ie ? IE : UK.filter((n) => n !== 'DAVE +1').concat(SPORT), ie ? 'ie' : 'uk').replace(/HOST/g, `http://${q.headers.host}`))); }
+  if (u.pathname.startsWith('/epg/')) { const ie = /IE1/.test(u.pathname), uk = /UK1/.test(u.pathname); if (!ie && !uk) return send({}, 404); s.writeHead(200, { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' }); return s.end(gzipSync(xmltv(ie ? IE : UK.filter((n) => n !== 'DAVE +1').concat(SPORT), ie ? 'ie' : 'uk').replace(/HOST/g, `http://${q.headers.host}`))); }
   if (u.pathname === '/log') return send(log);
   if (u.pathname === '/player_api.php') {
     const user = p.get('username'); if (p.get('password') !== 'biscuits') return send({ user_info: { auth: 0 } });

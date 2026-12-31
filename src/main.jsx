@@ -39,6 +39,8 @@ function App() {
 /** A film takes the whole screen; afterwards the picture goes back to its window. */
 function Full({ children }) { useEffect(() => { device.video.place(null); }, []); return children; }
 render(<App />, document.getElementById('app'));
+// Switching to another app on an LG TV lets go of the channel, since many logins allow only one. (The Fire TV app does this itself.)
+if (device.lg) document.addEventListener('visibilitychange', () => { if (!tv.item) return; if (document.hidden) { if (tv.state !== 'off') { tv.hold(); tv.away = true; } } else if (tv.away) { tv.away = false; tv.resume(); } });
 // The one place Nan gets a word in.
 const LINES = ['Give it a minute, love, it has to warm up.', 'Bear with me, I’m finding my glasses.', 'Budge up. What are we watching?', 'I’ve only gone and sat on the remote.', 'Kettle’s on. Telly’s nearly on.'], splash = document.getElementById('splash'), born = Date.now();
 splash.querySelector('p').textContent = LINES[Math.floor(Math.random() * LINES.length)];

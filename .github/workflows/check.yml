@@ -10,3 +10,4 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci && npm test && test/media.sh && test/ui.sh
       - run: android/build.sh debug
+      - run: test/lg.sh

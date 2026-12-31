@@ -44,5 +44,5 @@ final class Fetch {
 
     private static WebResourceResponse fail(int code) { return new WebResourceResponse("text/plain", "utf-8", code, "Trouble", Collections.<String, String>emptyMap(), empty()); }
     private static InputStream empty() { return new ByteArrayInputStream(new byte[0]); }
-    private static String type(String p) { return p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".webp") ? "image/webp" : p.endsWith(".ttf") ? "font/ttf" : "application/octet-stream"; }
+    private static String type(String p) { return p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".webp") ? "image/webp" : p.endsWith(".woff2") ? "font/woff2" : "application/octet-stream"; }
 }

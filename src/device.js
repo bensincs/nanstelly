@@ -1,14 +1,14 @@
-// The only file that knows what we are running on: the Fire TV app provides window.NanNative; the development page uses its own <video>.
-const native = window.NanNative;
+// The only file that knows what we are running on. The Fire TV app provides window.NanNative. An LG TV and the development page use the page's own <video>.
+const native = window.NanNative; export const lg = !native && /web0s|webos/i.test(navigator.userAgent);
 export const hlsFirst = !native && !window.mpegts;
-/** Every call goes through the app itself, on this device, which can speak plain http and is not bound by browser rules. */
+/** Every call is made by this device. On Fire TV it goes through the app itself; an LG app may call out directly. */
 export function get(url, { slow } = {}) {
   const c = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => c && c.abort(), slow ? 90e3 : 25e3);
-  return fetch('/x?u=' + encodeURIComponent(url), { signal: c ? c.signal : undefined, credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => { if (!slow) clearTimeout(t); return r; }, (e) => { clearTimeout(t); throw e; });
+  return fetch(lg ? url : '/x?u=' + encodeURIComponent(url), { signal: c ? c.signal : undefined, credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => { if (!slow) clearTimeout(t); return r; }, (e) => { clearTimeout(t); throw e; });
 }
-export const keyboard = () => native && native.keyboard && native.keyboard();
+export const keyboard = () => { const e = document.activeElement; if (native) native.keyboard && native.keyboard(); else if (lg && e) { e.blur(); e.focus(); } };   // LG brings its keyboard up when a box that can be typed in is newly focused
 export const hideKeyboard = () => native && native.hideKeyboard && native.hideKeyboard();
-export function leave() { if (native) native.leave(); }
+export function leave() { if (native) native.leave(); else if (lg) window.close(); }
 
 let hear = () => {};
 window.nanEvent = (e) => hear(e);

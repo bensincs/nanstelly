@@ -1,6 +1,6 @@
 // DEVELOPMENT ONLY. Serves the app on this computer, rebuilds and refreshes the page on every save, and stands in for the /x?u= route that lives inside the installed app. Never deploy it.
 import http from 'node:http'; import { watch } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { extname, join, normalize } from 'node:path'; import { Readable } from 'node:stream'; import { execFile } from 'node:child_process';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.ttf': 'font/ttf' }, port = process.env.PORT || 5180, pages = new Set();
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2' }, port = process.env.PORT || 5180, pages = new Set();
 const RELOAD = '<script>{const e=new EventSource("/changes");e.onmessage=()=>location.reload();let lost=false;e.onerror=()=>{lost=true};e.onopen=()=>{if(lost)location.reload()}}</script>';
 // Video goes through this server too, so that all of it takes this server's route out (see dev-vpn.sh). Playlists are rewritten to match.
 const through = (u) => '/v?u=' + encodeURIComponent(u);

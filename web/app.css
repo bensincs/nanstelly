@@ -1,5 +1,5 @@
 /* Nan's Telly for Fire TV. 1rem is 1.25% of the screen's width, so the screen is always 80 by 45. No flex gap, aspect-ratio or inset: older Fire TVs lack them. */
-@font-face{font-family:Fig;src:url(figtree.ttf);font-weight:300 900}
+@font-face{font-family:Fig;src:url(figtree-400.woff2);font-weight:400}@font-face{font-family:Fig;src:url(figtree-500.woff2);font-weight:500}@font-face{font-family:Fig;src:url(figtree-600.woff2);font-weight:600}@font-face{font-family:Fig;src:url(figtree-700.woff2);font-weight:700}
 :root{--bg:#030d2b;--cell:#0b2050;--card:#10275c;--now:#17408c;--ink:#fff;--soft:#d3ddf3;--dim:#93a6cf;--dark:#04123a;--hot:#4db8ff;--ease:cubic-bezier(.2,.8,.2,1);--edge:2.6rem;--bar:4.3rem}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html{font-family:Fig,system-ui,sans-serif;line-height:1.38;background:#000;color:var(--ink);height:100%;overflow:hidden;-webkit-font-smoothing:antialiased}html.native{background:transparent}body{height:100%;overflow:hidden;font-size:1rem}

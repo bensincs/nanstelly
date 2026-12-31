@@ -1,0 +1,6 @@
+#!/bin/bash
+# Tests the LG app in the old versions of Chrome that LG TVs are built on: 68 is 2020 (webOS 5), 79 is 2021 (webOS 6). Needs Docker.
+# It cannot test LG's own video player: only a TV has that.
+cd "$(dirname "$0")/.."; export PROVIDER_PORT=5291; mkdir -p test/shots; lg/build.sh || exit 1; X=$(mktemp -d); node test/provider.mjs >/dev/null 2>&1 & P=$!; trap 'kill $P 2>/dev/null; docker rm -f nan-lg >/dev/null 2>&1; rm -rf "$X"' EXIT
+(cd "$X" && ar x "$OLDPWD/build/nans-telly.ipk" && tar xzf data.tar.gz); chmod -R a+rX "$X"; A=/usr/palm/applications/io.github.bensincs.nanstelly; R=0
+for V in ${*:-68 79}; do docker rm -f nan-lg >/dev/null 2>&1; docker run -d --name nan-lg --network host --shm-size 1g -v "$X$A:$A:ro" --entrypoint /opt/google/chrome/chrome "selenoid/chrome:$V.0" --headless --no-sandbox --disable-gpu --hide-scrollbars --window-size=1920,1080 --user-data-dir=/tmp/p --lang=en-GB --autoplay-policy=no-user-gesture-required --remote-debugging-port=9444 --user-agent="Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$V.0.0.0 Safari/537.36 WebAppManager" about:blank >/dev/null; APP_URL="file://$A/index.html" timeout 150 node test/lg.mjs || { R=1; docker logs --tail 5 nan-lg; }; done; exit $R

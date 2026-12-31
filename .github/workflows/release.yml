@@ -8,6 +8,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: apk }
-      - run: sha256sum -c nans-telly.apk.sha256 && test "$(cat version)" = "$GITHUB_REF_NAME"
-      - run: gh release create "$GITHUB_REF_NAME" nans-telly.apk nans-telly.apk.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "Nan's Telly $GITHUB_REF_NAME" --notes "For Fire TV and Android TV. Download nans-telly.apk and open it."
+      - run: sha256sum -c SHA256SUMS && test "$(cat version)" = "$GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" nans-telly.apk nans-telly.ipk SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --title "Nan's Telly $GITHUB_REF_NAME" --notes "nans-telly.apk is for Fire TV and Android TV. nans-telly.ipk is for LG TVs from 2020 on. The README says how to install each."
         env: { GH_TOKEN: '${{ github.token }}' }
