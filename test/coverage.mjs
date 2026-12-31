@@ -11,7 +11,7 @@ export async function read(f, hours = 14) {
   const b = readFileSync(at), t = b[0] === 31 ? gunzipSync(b) : b, x = reader(Date.now() - 36e5, Date.now() + hours * 36e5); for (let i = 0; i < t.length; i += 1 << 20) x.read(t.subarray(i, i + (1 << 20)).toString()); return { at: Date.now(), channels: Array.from(x.channels), shows: x.shows };
 }
 const feeds = SRC.feedsFor(C).concat(SRC.feedsFor(C, true));
-book.main = SRC.zoneOf(C[0]); for (const q of feeds) try { book.add(await read(q.f), q.extra, q.zone, q.stream); } catch (e) { console.log('No guide:', q.f, e.message); }
+book.main = SRC.zoneOf(C[0]); for (const q of feeds) try { const v = await read(q.f); if (q.extra && !book.agrees(v, q.zone)) console.log('Not trusted:', q.f); else book.add(v, q.extra, q.zone, q.stream); } catch (e) { console.log('No guide:', q.f, e.message); }
 globalThis.fetch = async (u) => { const q = new URL(new URL(u, 'http://x').searchParams.get('u')).searchParams, a = q.get('action'), c = q.get('category_id'); return new Response(JSON.stringify(a === 'get_live_streams' ? c ? by[c] || [] : all : a === 'get_live_categories' ? cats : [])); };
 svc.start({ server: 'http://s', user: 'u', pass: 'p' }); const gs = await svc.groups('live'), now = Date.now();
 export const on = (c) => { const s = svc.known(c); return !!s && s.some((p) => p.from <= now && p.to > now); }, rows = line(await svc.rawChannels(gs.filter((g) => !g.loop))), loops = line(await svc.rawChannels(gs.filter((g) => g.loop && g.name !== 'PPV')));

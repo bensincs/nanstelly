@@ -46,7 +46,7 @@ export function Countries({ done }) {
   return <div class="layer countries"><div class="side"><h1>Your countries</h1><p>Turn on the countries you watch. Channels, movies and series from everywhere else are hidden, and the TV guide uses real listings for the ones you choose.</p><p class="tally">{chosen.length ? REGIONS.filter((r) => chosen.includes(r.id)).map((r) => r.name).join(', ') : 'Showing every country'}</p><button class="f btn main" onClick={() => { settings.set({ regions: chosen }); done(); }}>{chosen.length ? 'Done' : 'Show everything'}</button></div>
     <div class="opts long" data-group>{c.trouble ? <Notice kind={c.trouble} again={c.again} /> : !rows ? <Spinner>Finding countries</Spinner> : <>{rows.map((r) => <Switch key={r.id} id={r.id} on={chosen.includes(r.id)} name={r.name} about={`${c.data[r.id] || 0} group${c.data[r.id] === 1 ? '' : 's'}`} set={() => flip(r.id)} />)}{!rows.length && <p class="none">Your provider doesn’t label its groups by country, so there’s nothing to choose.</p>}</>}</div></div>;
 }
-const ORIGIN = [[/epg\.pw/, 'EPG.PW'], [/Freeview/, 'Freeview'], [/PlutoTV/, 'Pluto TV'], [/SamsungTVPlus/, 'Samsung TV Plus'], [/Roku/, 'The Roku Channel'], [/PLEX/, 'Plex'], [/./, 'Main guide']];
+const ORIGIN = [[/Freeview/, 'Freeview'], [/PlutoTV/, 'Pluto TV'], [/SamsungTVPlus/, 'Samsung TV Plus'], [/Roku/, 'The Roku Channel'], [/PLEX/, 'Plex'], [/./, 'Main guide']];
 const when = (t) => `${day(t) === 'Today' ? 'today' : new Date(t).toLocaleDateString('en-GB', { weekday: 'long' })} at ${clock(t)}`;
 function Where() {
   const s = useLoad(whereabouts, []), a = useLoad(async () => { const t = Date.now(); await x.account(); return Date.now() - t; }, []), p = s.data, v = p && verdict(p);

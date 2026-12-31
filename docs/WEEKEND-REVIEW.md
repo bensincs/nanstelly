@@ -66,3 +66,5 @@ The second 20 are planned from what the first 20 turn up.
 **12. Settings.** Sections down the side: What you see, TV guide, Connection, Account, About. The guide section shows how many of your channels have listings and where they come from.
 
 **10. Speed and memory.** 44 MB with the UK, Irish and US guides, 86 MB with every streaming guide too. Names and time zones are worked out once instead of on every redraw: opening PPV (2,700 events) at a sixth of the speed of this computer went from 0.8 to 0.5 seconds, and scrolling stays smooth.
+
+**8, again: a guide with the wrong times.** EPG.PW, used to fill gaps since version 0.5, turned out to be 8 or 16 hours out for most of its channels, in every country checked: right for 55 of 712 UK channels, where the Freeview guide was right for all 154. It is gone. That costs six channels, nearly all closed ones. (Its separate one-channel-at-a-time service, used for US local stations, was right 24 times out of 24.) The app now also checks every secondary guide against the main one before believing it, and drops it if they disagree.

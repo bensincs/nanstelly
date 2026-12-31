@@ -68,3 +68,7 @@ test('listings refresh themselves, and old ones do until new ones arrive', async
 test('whether a VPN looks to be on', async () => {
   const { verdict } = await import('../src/place.js'), t = Date.UTC(2026, 11, 31), v = (zone, mine) => verdict({ zone }, t, mine).vpn; assert.equal(v('Europe/Paris', 'Europe/London'), true); assert.equal(v('Europe/Dublin', 'Europe/London'), false); assert.equal(v('Europe/London', 'UTC'), null); assert.equal(v(undefined, 'Europe/London'), null); assert.match(verdict({ zone: 'Europe/Paris' }, t, 'America/New_York').says, /New York time/);
 });
+test('a guide with the wrong times is not believed', async () => {
+  const { book } = await import('../src/listings.js'), now = Date.now(), names = Array.from({ length: 14 }, (_, i) => 'Channel Q' + i), feed = (shift) => ({ at: now, channels: names.map((n) => ({ id: n, name: n })), shows: Object.fromEntries(names.map((n) => [n, Array.from({ length: 30 }, (_, h) => ({ title: `${n[n.length - 1]}${h} show`, from: now + (h - 10 + shift) * 36e5, to: now + (h - 9 + shift) * 36e5 }))])) });
+  book.index = new Map(); book.add(feed(0)); assert.equal(book.agrees(feed(0), 'UK'), true); assert.equal(book.agrees(feed(8), 'UK'), false); assert.equal(book.agrees(feed(8), 'US'), true, 'nothing to compare it with');
+});
