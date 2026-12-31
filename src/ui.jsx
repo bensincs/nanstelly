@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { onChange } from './store.js';
 import { book, guide, known } from './service.js';
 import { get, lg } from './device.js';
-const P = { search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.500 21 21', plus: 'M12 5v14M5 12h14', check: 'M5 12.500l4.500 4.500L19 7.500', play: 'M7 4v16l13-8z', pause: 'M8 5v14M16 5v14', next: 'M5 4v16l10-8zM19 4v16', talk: 'M3 5h18v12h-9l-5 4v-4H3z', list: 'M4 6h16M4 12h16M4 18h16', layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', right: 'M9 5l7 7-7 7', restart: 'M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500', info: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5.500M12 7.500v.1' };
+const P = { bell: 'M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2.200 2.200 0 0 0 4 0', search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.500 21 21', plus: 'M12 5v14M5 12h14', check: 'M5 12.500l4.500 4.500L19 7.500', play: 'M7 4v16l13-8z', pause: 'M8 5v14M16 5v14', next: 'M5 4v16l10-8zM19 4v16', talk: 'M3 5h18v12h-9l-5 4v-4H3z', list: 'M4 6h16M4 12h16M4 18h16', layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', right: 'M9 5l7 7-7 7', restart: 'M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500', info: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5.500M12 7.500v.1' };
 export const Icon = ({ n, fill }) => <svg viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={P[n]} /></svg>;
 /** Runs a loader and says how it went: { data } | { trouble } | {} while waiting. */
 export function useLoad(load, deps) {

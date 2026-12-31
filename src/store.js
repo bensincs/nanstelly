@@ -8,6 +8,10 @@ export const login = { get: () => read('login', null), set: (v) => write('login'
 /** regions: null until asked, [] for everywhere. */
 export const settings = { get: () => Object.assign({ hideAdult: true, regions: null, unlabelled: true }, read('settings', {})), set: (v) => { write('settings', Object.assign(settings.get(), v)); changed(); } };
 export const loved = { all: () => read('loved', []), has: (i) => read('loved', []).some((x) => id(x) === id(i)), toggle(i) { const a = loved.all(), rest = a.filter((x) => id(x) !== id(i)), on = rest.length === a.length; write('loved', on ? a.concat(slim(i)) : rest); changed(); return on; } };
+/** Programmes to be reminded about: { item, p }. Ones that have been and gone are dropped. */
+export const due = { all: () => read('due', []).filter((d) => d.p.to > Date.now()), has: (i, p) => due.all().some((d) => d.item.key === i.key && d.p.from === p.from), toggle(i, p) { const a = due.all(), rest = a.filter((d) => !(d.item.key === i.key && d.p.from === p.from)); write('due', rest.length === a.length ? a.concat({ item: slim(i), p: { title: p.soon || p.title, from: p.from, to: p.to } }).slice(-40) : rest); changed(); },
+  /** The next one that is starting, once. */
+  take() { const a = due.all(), n = a.findIndex((d) => d.p.from - Date.now() < 45e3); if (n < 0) return null; const [d] = a.splice(n, 1); write('due', a); changed(); return d; } };
 /** Channels you never want to see. */
 export const hidden = { all: () => read('hidden', []), has: (i) => read('hidden', []).some((x) => x.key === i.key), toggle(i) { const a = hidden.all(), rest = a.filter((x) => x.key !== i.key); write('hidden', rest.length === a.length ? a.concat({ key: i.key, name: i.name }) : rest); changed(); } };
 export const recent = { all: () => read('recent', []), add(i) { write('recent', [slim(i), ...recent.all().filter((x) => id(x) !== id(i))].slice(0, 14)); changed(); } };

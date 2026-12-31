@@ -1,14 +1,14 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as device from './device.js';
-import { login as saved, onChange, recent, settings } from './store.js';
+import { due, login as saved, onChange, recent, settings } from './store.js';
 import { land, landFirst, onBack } from './remote.js';
 import { book, start, x } from './service.js';
 import { tv } from './tv.js';
 import { All, Films, Series } from './browse.jsx';
 import { Guide, useChannels } from './guide.jsx';
 import { Telly } from './telly.jsx';
-import { Countries, Detail, Login, Search, Settings, Sheet } from './screens.jsx';
+import { Countries, Detail, Login, Reminder, Search, Settings, Sheet } from './screens.jsx';
 import { Player } from './player.jsx';
 import { Clock } from './ui.jsx';
 const fit = () => { document.documentElement.style.fontSize = Math.min(innerWidth, innerHeight * 16 / 9) * .0125 + 'px'; }; fit(); addEventListener('resize', fit);
@@ -22,6 +22,7 @@ function App() {
   const ch = useChannels(login && where && !picking ? login.server + login.user : null);
   useEffect(() => { const a = ch.items; if (!a || !a.length) return; if (!tv.item) tv.tune(a, 0); else if (tv.items.length < 2 || ch.now === 'all' || tv.items.length === a.length) tv.sync(a); }, [ch.items]);
   useEffect(() => { const i = setInterval(() => book.tick(), 5 * 60e3); return () => clearInterval(i); }, []);
+  useEffect(() => { const i = setInterval(() => { if (!st.current.login || document.hidden || st.current.stack.some((p) => p.remind || p.countries)) return; const d = due.take(); if (d && !(tv.item && tv.item.key === d.item.key && st.current.tab === 'tv')) push({ remind: d }); }, 5000); return () => clearInterval(i); }, []);
   // The live picture belongs to Live TV. Anywhere else the channel is let go, which also frees the provider's one stream, and comes back with the telly.
   const demand = tab !== 'tv' && tab !== 'guide', was = useRef(false); useEffect(() => { if (demand && !was.current) tv.hold(); else if (!demand && was.current && tv.held) tv.resume(); was.current = demand; }, [demand]);
   const push = (p) => { focus.current.push(document.activeElement); put((a) => a.concat(p)); };
@@ -34,9 +35,9 @@ function App() {
   useEffect(() => { if (login && where === null) put((a) => a.some((p) => p.countries) ? a : a.concat({ countries: true })); }, [login, where]);
   if (!login) return <Login done={(l, a) => { start(l); setAccount(a); set(l); }} />;
   const watch = (items, n) => { if (items) tv.tune(items, n); go('tv'); }, open = (item) => push({ item }), play = (items, at, fresh) => { tv.hold(); push({ items, at, fresh }); }, more = (item, p, w) => push({ sheet: item, p, watch: w }), all = (kind, group) => push({ all: kind, group }), props = { go, open, play, more, all, watch }, last = stack[stack.length - 1];
-  return <><main class={'base on-' + tab + (stack.some((p) => !p.sheet) ? ' away' : '')} aria-hidden={!!stack.length}>{tab === 'tv' ? where && !picking && <Telly guide={() => go('guide')} /> : <><nav class="menu-bar" data-group data-keep aria-label="Main">{TABS.map(([k, t]) => <button key={k} class="f" aria-current={tab === k} onClick={() => go(k)}>{t}</button>)}<Clock /></nav>
+  return <><main class={'base on-' + tab + (stack.some((p) => !p.sheet && !p.remind) ? ' away' : '')} aria-hidden={!!stack.length}>{tab === 'tv' ? where && !picking && <Telly guide={() => go('guide')} /> : <><nav class="menu-bar" data-group data-keep aria-label="Main">{TABS.map(([k, t]) => <button key={k} class="f" aria-current={tab === k} onClick={() => go(k)}>{t}</button>)}<Clock /></nav>
       {tab === 'guide' ? <Guide ch={ch} {...props} /> : tab === 'search' ? <Search {...props} ch={ch} /> : tab === 'settings' ? <Settings account={account} login={login} ch={ch} countries={() => push({ countries: true })} /> : tab === 'film' ? <Films {...props} /> : <Series {...props} />}</>}</main>
-    {stack.map((p, i) => <div key={i} class={i < stack.length - 1 && !last.sheet ? 'away' : ''}>{p.items ? <Full><Player {...p} /></Full> : p.countries ? <Countries done={pop} /> : p.all ? <All kind={p.all} group={p.group} {...props} /> : p.sheet ? <Sheet item={p.sheet} p={p.p} watch={p.watch} open={() => open(p.sheet)} close={pop} /> : <Detail {...props} item={p.item} />}</div>)}</>;
+    {stack.map((p, i) => <div key={i} class={i < stack.length - 1 && !last.sheet && !last.remind ? 'away' : ''}>{p.items ? <Full><Player {...p} /></Full> : p.countries ? <Countries done={pop} /> : p.all ? <All kind={p.all} group={p.group} {...props} /> : p.remind ? <Reminder item={p.remind.item} p={p.remind.p} close={pop} watch={() => { put([]); focus.current = []; const a = ch.items || [], n = a.findIndex((i) => i.key === p.remind.item.key); watch(n < 0 ? [p.remind.item] : a, Math.max(0, n)); if (tv.held) tv.resume(); }} /> : p.sheet ? <Sheet item={p.sheet} p={p.p} watch={p.watch} open={() => open(p.sheet)} close={pop} /> : <Detail {...props} item={p.item} />}</div>)}</>;
 }
 /** A film takes the whole screen; afterwards the picture goes back to its window. */
 function Full({ children }) { useEffect(() => { device.video.place(null); }, []); return children; }

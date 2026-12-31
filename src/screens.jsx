@@ -1,13 +1,13 @@
 // One film or series, search, countries, settings, sign in, and the little menu that holding OK brings up.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Icon, Notice, Picture, Spinner, clock, day, minutes, says, useBook, useLoad, useStore } from './ui.jsx';
+import { Icon, Logo, Notice, Picture, Spinner, clock, day, minutes, says, useBook, useLoad, useStore } from './ui.jsx';
 import { Alike, Card, Channel, Facts, Programme, Shelf, Wash, facts } from './browse.jsx';
 import { book, census, groups, line, programmes, tidied, x } from './service.js';
 import { connect, readLogin } from './xtream.js';
 import { REGIONS } from './regions.js';
 import { title } from './names.js';
-import { hidden, login as saved, loved, seen, settings } from './store.js';
-import { edit, land, landFirst, move } from './remote.js';
+import { due, hidden, login as saved, loved, seen, settings } from './store.js';
+import { edit, land, landFirst, move, onKey } from './remote.js';
 import { verdict, whereabouts } from './place.js';
 import { get, hideKeyboard } from './device.js';
 export function Detail({ item, play, open, more }) {
@@ -81,10 +81,15 @@ export function Login({ done }) {
     <form ref={form} onSubmit={(e) => { e.preventDefault(); go(); }}>{field('server', 'Server address or full link', { inputMode: 'url', placeholder: 'http://example.com:8080' })}{field('user', 'Username')}{field('pass', 'Password', { type: 'password' })}<p class="bad" role="alert">{s.bad}</p><button class="f btn main" type="button" onClick={go}>{s.busy ? 'Signing in' : 'Sign in'}</button></form></main>;
 }
 export const Brand = () => <span class="brand">Nan’s Telly</span>;
+/** Something you asked to be reminded about is starting. */
+export function Reminder({ item, p, watch, close }) {
+  useEffect(() => { landFirst('.remind .f'); const off = onKey((k) => { if (/^(up|down|left|right)$/.test(k)) { move(k); return true; } return !/^(ok|back)$/.test(k); }), t = setTimeout(close, 60e3); return () => { off(); clearTimeout(t); }; }, []);
+  return <div class="layer remind"><div class="card-sheet" data-group><p class="kick">{p.from > Date.now() ? 'Starting now' : `Started at ${clock(p.from)}`}</p><h1>{p.title}</h1><p class="where"><Logo item={item} />{item.name}</p><div class="acts"><button class="f btn" onClick={() => { close(); setTimeout(watch, 40); }}><Icon n="play" fill />Watch</button><button class="f btn" onClick={close}>Not now</button></div></div></div>;
+}
 /** Everything you can do with one thing. */
 export function Sheet({ item, p, watch, open, close }) {
   useStore(); useEffect(() => { landFirst('.sheet .f'); }, []); const on = loved.has(item), live = item.kind === 'live', t = Date.now(), later = p && p.from > t, then = (f) => () => { close(); setTimeout(f, 40); };
   return <div class="layer sheet"><div class="card-sheet" data-group>{p && p.img ? <span class="shot"><Picture src={p.img} plain /></span> : null}<p class="kick">{live ? item.name : item.show ? item.show : item.kind === 'film' ? 'Movie' : 'Series'}</p><h1>{p ? p.title : item.name}</h1>{p && <Facts all={[`${day(p.from)}, ${clock(p.from)} – ${clock(p.to)}`, p.cat, p.sub].filter(Boolean)} />}<p class="plot">{p ? p.about : item.plot}</p>
-    {watch && <button class="f opt" onClick={then(watch)}><b>{live ? later ? `Watch ${item.name} now` : 'Watch' : 'Resume'}</b><Icon n="play" fill /></button>}{!live && !item.show && open && <button class="f opt" onClick={then(open)}><b>More details</b><Icon n="right" /></button>}
+    {live && later && !p.always && <button class="f opt" onClick={() => due.toggle(item, p)}><b>{due.has(item, p) ? 'Don’t remind me' : 'Remind me when it starts'}</b><Icon n={due.has(item, p) ? 'check' : 'bell'} /></button>}{watch && <button class="f opt" onClick={then(watch)}><b>{live ? later ? `Watch ${item.name} now` : 'Watch' : 'Resume'}</b><Icon n="play" fill /></button>}{!live && !item.show && open && <button class="f opt" onClick={then(open)}><b>More details</b><Icon n="right" /></button>}
     {!item.show && <button class="f opt" onClick={() => loved.toggle(item)}><b>{on ? live ? 'Remove from favourites' : 'Remove from my list' : live ? 'Add to favourites' : 'Add to my list'}</b><Icon n={on ? 'check' : 'plus'} /></button>}{live && item.key && <button class="f opt" onClick={then(() => hidden.toggle(item))}><b>{hidden.has(item) ? 'Show this channel again' : 'Hide this channel'}</b></button>}{seen.get(item) && <button class="f opt" onClick={then(() => seen.drop(item))}><b>Remove from Continue watching</b></button>}<button class="f opt" onClick={close}><b>Close</b></button></div></div>;
 }
