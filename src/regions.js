@@ -9,6 +9,8 @@ const R = {
   BR: ['Brazil', 'BR BRA', 'BRAZIL BRASIL', 'BR1'], LAT: ['Latin America', 'LA LAT LATAM MX ARG CO CL PE VE BO', 'LATINO LATIN MEXICO ARGENTINA COLOMBIA CHILE PERU VENEZUELA BOLIVIA', 'MX1'], AF: ['Africa', 'AF AFR NG KE ZA SO', 'AFRICA AFRICAN NIGERIA KENYA GHANA SOMALI SOMALIA ETHIOPIA', 'NG1 KE1'], EUR: ['Rest of Europe', 'CY LV LT EE MT', 'CYPRUS LATVIA LITHUANIA ESTONIA MALTA', ''], CIS: ['Caucasus and Central Asia', 'GE AZ AM ARM UZ KZ AFG', 'GEORGIA AZERBAIJAN ARMENIA UZBEKISTAN KAZAKHSTAN KAZACHSTAN AFGHANISTAN', ''], CAR: ['Caribbean', 'CR HT SU', 'CARIBBEAN HAITI SURINAME JAMAICA', ''],
   ASIA: ['Asia', 'CN JP KR TH VN PH ID MY HK ASIA', 'ASIA ASIAN CHINA CHINESE JAPAN JAPANESE KOREA KOREAN THAILAND VIETNAM PHILIPPINES FILIPINO INDONESIA MALAYSIA TAIWAN HONGKONG', 'JP1 KR1'],
 };
+/** Countries that share channels share listings; the rest are kept apart, because Comedy Central in London is not Comedy Central in New York. */
+export const zoneOf = (id) => id === 'IE' ? 'UK' : id;
 export const REGIONS = Object.keys(R).map((id) => ({ id, name: R[id][0], feeds: R[id][3].split(' ').filter(Boolean) }));
 const CODES = {}, WORDS = {}; for (const id in R) { R[id][1].split(' ').forEach((c) => { CODES[c] = [id]; }); R[id][2].split(' ').forEach((w) => { WORDS[w] = [id]; }); }
 const ENGLISH = ['UK', 'IE', 'US', 'CA', 'AU', 'NZ']; CODES.EN = CODES.ENG = WORDS.ENGLISH = ENGLISH;
@@ -31,7 +33,7 @@ export function regionsOf(label) {
 }
 /** Takes "UK | " or "[EN] " off the front once it has done its job. */
 export function withoutRegion(label, group) {
-  const s = String(label || '').normalize('NFKC').trim().replace(/^(?:[A-Z]{2,4}-)?(?:VIP|NOW|PRIME|SPORTS|4K|8K|UHD|SKYGO|LIVE)\s*:+\s*/i, ''), m = /^[^\p{L}\p{N}]*([A-Za-z-]{2,5})\s*[^\p{L}\p{N}\s&'+.!]+\s*(?=\S)/u.exec(s); if (m && CODES[m[1].toUpperCase().replace('-', '')]) return s.slice(m[0].length).replace(/^[A-Z]{2,3}\s*:\s*/, (q) => CODES[q.replace(/\W/g, '')] ? '' : q).replace(/^[\s:;|]+/, '').trim();
+  const s = String(label || '').normalize('NFKC').trim().replace(/^(?:[A-Z]{2,4}-)?(?:VIP|NOW|PRIME|SPORTS|4K|8K|UHD|SKYGO|LIVE|TV|RK|TUBI|AT&T)\s*:+\s*/i, ''), m = /^[^\p{L}\p{N}]*([A-Za-z-]{2,5})\s*[^\p{L}\p{N}\s&'+.!]+\s*(?=\S)/u.exec(s); if (m && CODES[m[1].toUpperCase().replace('-', '')]) return s.slice(m[0].length).replace(/^[A-Z]{2,3}\s*:\s*/, (q) => CODES[q.replace(/\W/g, '')] ? '' : q).replace(/^[\s:;|]+/, '').trim();
   const b = /^[^\p{L}\p{N}]*([A-Z]{2,3})\s+(?=\S)/u.exec(s); return group && b && CODES[b[1]] && !SHY.test(b[1]) ? s.slice(b[0].length).trim() : s;
 }
 export const allowed = (label, chosen, unlabelled = true) => { if (!chosen || !chosen.length) return true; const r = regionsOf(label); return r ? r.some((x) => chosen.includes(x)) : unlabelled; };

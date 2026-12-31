@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        FrameLayout box = new FrameLayout(this);
+        FrameLayout box = new FrameLayout(this); box.setBackgroundColor(Color.BLACK);   // the bars around a widescreen film
         player = new Player(this, json -> web.evaluateJavascript("window.nanEvent&&nanEvent(" + json + ")", null));
         box.addView(player.view, fill());
         web = new WebView(this);

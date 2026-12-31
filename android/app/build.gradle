@@ -5,7 +5,7 @@ if (keys && file("$keys/keystore.properties").exists()) file("$keys/keystore.pro
 android {
     namespace 'io.github.bensincs.nanstelly'
     compileSdk 35
-    defaultConfig { applicationId 'io.github.bensincs.nanstelly'; minSdk 22; targetSdk 34; versionCode 4; versionName '0.4.0' }   // raise both for every release
+    defaultConfig { applicationId 'io.github.bensincs.nanstelly'; minSdk 22; targetSdk 34; versionCode 5; versionName '0.5.0' }   // raise both for every release
     signingConfigs { if (signing.password) release { storeFile file("$keys/nans-telly.jks"); storePassword signing.password; keyAlias 'nans-telly'; keyPassword signing.password } }
     buildTypes { release { if (signing.password) signingConfig signingConfigs.release } }
     sourceSets { main { assets.srcDirs = ['../../dist'] } }
