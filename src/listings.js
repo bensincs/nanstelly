@@ -2,7 +2,7 @@
 import { Gunzip } from 'fflate';
 import { get } from './device.js';
 import { key, pretty, standIn } from './names.js';
-import { REGIONS, zoneOf } from './regions.js';
+import { feedsFor, zoneOf } from './regions.js';
 const HOME = () => window.FEEDS || 'https://epgshare01.online/epgshare01/', HOUR = 3600e3, STALE = 10 * HOUR, AHEAD = 50 * HOUR;
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }, words = (s) => s ? s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e.toLowerCase()] || m).trim() : '';
@@ -13,12 +13,12 @@ export function when(v) { const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?\s*(
 export function reader(from, to) {
   let buf = ''; const channels = [], shows = {};
   return { channels, shows, read(text) {
-    buf += text; let at = 0;
+    buf += text; let at = 0, c = -2;   // where the next channel is: some guides list them all first, others one at a time with its programmes
     for (;;) {
-      const p = buf.indexOf('<programme', at), c = channels.done ? -1 : buf.indexOf('<channel', at), i = c >= 0 && (p < 0 || c < p) ? c : p; if (i < 0) { at = Math.max(at, buf.length - 12); break; }
+      const p = buf.indexOf('<programme', at); if (c !== -1 && c < at) c = buf.indexOf('<channel', at); const i = c >= 0 && (p < 0 || c < p) ? c : p; if (i < 0) { at = Math.max(at, buf.length - 12); break; }
       const tag = i === c ? '</channel>' : '</programme>', z = buf.indexOf(tag, i); if (z < 0) { at = i; break; } const b = buf.slice(i, z); at = z + tag.length;
       if (i === c) { const id = words(attr(b, 'id')), name = inside(b, 'display-name'), icon = b.indexOf('<icon'); channels.push({ id, name, icon: icon < 0 ? '' : words(attr(b.slice(icon), 'src')) }); continue; }
-      channels.done = true; const a = when(attr(b, 'start')), e = when(attr(b, 'stop')); if (!(e > from && a < to && e > a)) continue;
+      const a = when(attr(b, 'start')), e = when(attr(b, 'stop')); if (!(e > from && a < to && e > a)) continue;
       const title = inside(b, 'title'), icon = b.indexOf('<icon'), id = words(attr(b, 'channel')); if (!title) continue;
       (shows[id] || (shows[id] = [])).push({ title, sub: inside(b, 'sub-title'), about: inside(b, 'desc').slice(0, 420), cat: inside(b, 'category'), img: icon < 0 ? '' : words(attr(b.slice(icon), 'src')), from: a, to: e });
     }
@@ -28,9 +28,9 @@ export function reader(from, to) {
 const disk = () => new Promise((ok, no) => { const r = indexedDB.open('nans-telly', 1); r.onupgradeneeded = () => r.result.createObjectStore('guide'); r.onsuccess = () => ok(r.result); r.onerror = no; });
 const saved = (id) => disk().then((d) => new Promise((ok) => { const r = d.transaction('guide').objectStore('guide').get(id); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); })).catch(() => null);
 const save = (id, v) => disk().then((d) => { d.transaction('guide', 'readwrite').objectStore('guide').put(v, id); }).catch(() => {});
-async function download(file) {
+async function download(file, stream) {
   const own = /^https?:/.test(file), url = !own ? HOME() + 'epg_ripper_' + file + '.xml.gz' : window.FEEDS ? HOME() + file.split('/').pop() : file, r = await get(url, { slow: true }); if (!r.ok) throw new Error('guide ' + r.status);
-  const x = reader(Date.now() - HOUR, Date.now() + AHEAD), text = new TextDecoder(); let t = Date.now();
+  const x = reader(Date.now() - HOUR, Date.now() + (stream ? 20 * HOUR : AHEAD)), text = new TextDecoder(); let t = Date.now();
   const take = async (bytes) => { for (let i = 0; i < bytes.length; i += 65536) { x.read(text.decode(bytes.subarray(i, i + 65536), { stream: true })); if (Date.now() - t > 14) { await breathe(); t = Date.now(); } } };   // little and often, so the remote never sticks
   if (!/\.gz$/.test(url)) { if (r.body) { const s = r.body.getReader(); for (;;) { const { done, value } = await s.read(); if (done) break; await take(value); } } else await take(new Uint8Array(await r.arrayBuffer())); }
   else if (typeof DecompressionStream !== 'undefined' && r.body) { const s = r.body.pipeThrough(new DecompressionStream('gzip')).getReader(); for (;;) { const { done, value } = await s.read(); if (done) break; await take(value); } }
@@ -42,26 +42,29 @@ export const book = {
   main: 'UK', version: 0, state: 'off', at: 0, count: 0, index: new Map(), heard: new Set(), turn: 0,
   tell() { this.version++; this.heard.forEach((f) => f()); },
   /** zone: which country's channels these are. UK and Irish ones are looked up together, others apart. */
-  add(v, extra, zone = 'UK') {
-    const Z = zone + '/';
+  add(v, extra, zone = 'UK', stream) {
+    const Z = zone + (stream ? '~' : '/');
     for (const c of v.channels) { const shows = v.shows[c.id]; if (!shows) continue; const k = Z + key(c.name, true), it = { id: c.id, name: k === 'UK/BBC1' ? 'BBC One' : pretty(c.name, true), icon: c.icon, shows, hd: /HD/.test(c.name) }; const had = this.index.get(k); if (!had || !extra && it.hd && !had.hd && had.shows.length <= shows.length * 2) this.index.set(k, it); }
     [['UK/STV', 'UK/STVCENTRAL']].forEach(([a, b]) => { const c = this.index.get(b); if (c && !this.index.has(a)) this.index.set(a, Object.assign({}, c, { name: '' })); });
     this.at = this.at ? Math.min(this.at, v.at) : v.at;
   },
   /** Loads the guides for these regions: from this device if fresh, otherwise from the internet. */
   async open(regions, fresh) {
-    const me = ++this.turn, zones = {}, files = REGIONS.filter((r) => regions.includes(r.id)).reduce((a, r) => { r.feeds.forEach((f) => { zones[f] = zoneOf(r.id); }); return a.concat(r.feeds); }, []); this.main = regions.length ? zoneOf(REGIONS.find((r) => regions.includes(r.id)).id) : 'UK'; this.index = new Map(); this.count = this.at = 0; this.state = files.length ? 'loading' : 'off'; this.tell(); let bad = 0;
-    files.sort((a, b) => /^http/.test(a) - /^http/.test(b));   // every country's main guide, then the gap fillers
-    for (const f of files) { const extra = /^http/.test(f); if (extra && this.state === 'loading' && this.index.size) { this.state = 'ready'; this.tell(); } const had = await saved(f); let v = had; if (fresh || !had || Date.now() - had.at > STALE) try { v = await download(f); } catch (e) { if (!extra) bad++; } if (me !== this.turn) return; if (v) { this.add(v, extra, zones[f]); this.tell(); } }
-    if (files.length) { this.state = bad && !this.index.size ? 'failed' : 'ready'; this.tell(); }
+    const me = ++this.turn, feeds = feedsFor(regions); this.regions = regions; this.main = regions.length ? zoneOf(feeds.length ? regions.slice().sort((a, b) => feeds.findIndex((q) => q.zone === zoneOf(a)) - feeds.findIndex((q) => q.zone === zoneOf(b)))[0] : regions[0]) : 'UK'; this.index = new Map(); this.streams = 'off'; this.at = 0; this.state = feeds.length ? 'loading' : 'off'; this.tell(); let bad = 0;
+    for (const q of feeds) { if (q.extra && this.state === 'loading' && this.index.size) { this.state = 'ready'; this.tell(); } const ok = await this.load(q, me, fresh); if (me !== this.turn) return; if (!ok && !q.extra) bad++; }
+    if (feeds.length) { this.state = bad && !this.index.size ? 'failed' : 'ready'; this.tell(); }
+    if (this.wanted) this.streaming();
   },
+  async load(q, me, fresh) { const had = await saved(q.f); let v = had, ok = true; if (fresh || !had || Date.now() - had.at > STALE) try { v = await download(q.f, q.stream); } catch (e) { ok = false; } if (me !== this.turn) return ok; if (v) { this.add(v, q.extra, q.zone, q.stream); this.tell(); } return ok; },
+  /** The guides for free streaming channels are big and most people never need them, so they wait until something on screen does. */
+  async streaming() { this.wanted = true; if (this.streams !== 'off' || this.state === 'loading') return; this.streams = 'loading'; const me = this.turn; for (const q of feedsFor(this.regions || [], true)) { await this.load(q, me); if (me !== this.turn) return; } this.streams = 'ready'; this.tell(); },
   /** The guide entry for a channel, by its name or the provider's own guide id. */
   find(item) {
-    if (!this.index.size) return null; const full = item.key || key(item.raw || item.name), cut = full.indexOf('/'), zone = cut > 0 ? full.slice(0, cut) : item.zone || this.main, k = full.slice(cut + 1), Z = zone + '/', id = item.epg && key(item.epg.replace(/\.[a-z]{2,3}$/i, '').replace(/[._]/g, ' '));
-    const one = (n) => this.index.get(Z + n) , c = one(k); if (c) return c;
+    if (!this.index.size || item.show) return null; const full = item.key || key(item.raw || item.name), cut = full.indexOf('/'), zone = cut > 0 ? full.slice(0, cut) : item.zone || this.main, k = full.slice(cut + 1), Z = zone + '/', id = item.epg && key(item.epg.replace(/\.[a-z]{2,3}$/i, '').replace(/[._]/g, ' '));
+    const one = (n) => this.index.get(Z + n), stream = this.index.get(zone + '~' + k), c = item.stream && stream || one(k); if (c) return c === stream ? Object.assign({}, c, { stream: true }) : c;
     if (/\+1$/.test(k)) { const b = one(k.slice(0, -2)); if (b) return Object.assign({}, b, { name: b.name && b.name + ' +1', later: HOUR }); }
     const near = standIn(k), other = near && one(near); if (other) return Object.assign({}, other, { loose: true });
-    const by = id && id.length > 2 && one(id); return by ? Object.assign({}, by, { loose: true }) : null;   // the provider's own label is often a near neighbour: good for listings, not proof of being the same channel
+    const by = id && id.length > 2 && one(id); return by ? Object.assign({}, by, { loose: true }) : stream ? Object.assign({}, stream, { stream: true }) : null;   // the provider's own label is often a near neighbour: good for listings, not proof of being the same channel
   },
   shows(item) { const c = this.find(item); if (!c) return null; const n = Date.now(), l = c.later || 0; const a = c.shows.filter((p) => p.to + l > n); return l ? a.map((p) => Object.assign({}, p, { from: p.from + l, to: p.to + l })) : a; },
 };
