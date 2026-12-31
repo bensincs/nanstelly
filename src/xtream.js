@@ -15,6 +15,8 @@ const list = (v) => Array.isArray(v) ? v.filter(Boolean) : v && typeof v === 'ob
 const text = (v) => v == null ? '' : String(v).trim();
 const number = (v) => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
 const picture = (v) => /^https?:\/\//i.test(text(v)) ? text(v) : '';
+/** Some providers put minutes, or nothing, where seconds should be. The written-out length is the one to trust. */
+const seconds = (i) => { const m = /^(\d+):(\d\d):(\d\d)$/.exec(text(i.duration)), s = m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0; return s || number(i.duration_secs); };
 export function unbase64(v) {
   try { return decodeURIComponent(Array.from(atob(text(v)), (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join('')); } catch (e) { return text(v); }
 }
@@ -22,7 +24,7 @@ export const adult = (name) => /\b(xxx|adults?|porn\w*|erotic\w*)\b|18\s*\+|\+\s
 
 // One shape for everything on screen: { kind, id, name, icon, cat, ... }
 export const shape = {
-  live: (x) => ({ kind: 'live', id: text(x.stream_id), name: text(x.name), icon: picture(x.stream_icon), cat: text(x.category_id), epg: text(x.epg_channel_id) }),
+  live: (x) => ({ kind: 'live', id: text(x.stream_id), name: text(x.name), icon: picture(x.stream_icon), cat: text(x.category_id), epg: text(x.epg_channel_id), type: text(x.stream_type).toLowerCase() }),
   film: (x) => ({ kind: 'film', id: text(x.stream_id), name: text(x.name), icon: picture(x.stream_icon), cat: text(x.category_id), ext: text(x.container_extension) || 'mp4', rating: number(x.rating) }),
   series: (x) => ({ kind: 'series', id: text(x.series_id), name: text(x.name), icon: picture(x.cover), cat: text(x.category_id), rating: number(x.rating), plot: text(x.plot) }),
 };
@@ -71,6 +73,11 @@ export function connect(login, get) {
     },
     async categories(kind) { return list(await ask(`&action=${ACTIONS[kind][0]}`)).map((c) => ({ id: text(c.category_id), name: text(c.category_name) || 'Odds and ends' })); },
     async items(kind, cat) { return list(await ask(`&action=${ACTIONS[kind][1]}&category_id=${q(cat)}`)).map(shape[kind]).filter((x) => x.id && x.name); },
+    /** Everything in these groups, from one pass over the whole list. */
+    async pick(kind, cats) {
+      let r; try { r = await get(`${base}&action=${ACTIONS[kind][1]}`, { slow: true }); } catch (e) { throw new Trouble('network'); } if (!r.ok) throw new Trouble('server');
+      const out = [], read = objectReader((raw) => { if (cats.has(text(raw.category_id))) out.push(shape[kind](raw)); }); if (r.body && r.body.getReader) { const b = r.body.getReader(), d = new TextDecoder(); for (;;) { const { done, value } = await b.read(); if (done) break; read(d.decode(value, { stream: true })); } } else read(await r.text()); return out;
+    },
     /** Finds names in the whole list, reading it as a stream. */
     async search(kind, words, skip, limit = 60, stop) {
       const terms = words.toLowerCase().split(/\s+/).filter(Boolean), found = [];
@@ -98,7 +105,7 @@ export function connect(login, get) {
     },
     async film(id) {
       const i = ((await ask(`&action=get_vod_info&vod_id=${q(id)}`)) || {}).info || {};
-      return { plot: text(i.plot || i.description), cast: text(i.cast || i.actors), genre: text(i.genre), year: text(i.releasedate || i.release_date).slice(0, 4), length: number(i.duration_secs), icon: picture(i.movie_image || i.cover_big), back: picture(list(i.backdrop_path)[0] || (Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path)) };
+      return { plot: text(i.plot || i.description), cast: text(i.cast || i.actors), genre: text(i.genre), year: text(i.releasedate || i.release_date).slice(0, 4), length: seconds(i), icon: picture(i.movie_image || i.cover_big), back: picture(list(i.backdrop_path)[0] || (Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path)) };
     },
     async series(id) {
       const d = (await ask(`&action=get_series_info&series_id=${q(id)}`)) || {}, i = d.info || {}, seasons = [];
@@ -106,7 +113,7 @@ export function connect(login, get) {
       for (const g of groups) for (const e of list(g)) {
         const n = number(e.season) || 1; let s = seasons.find((x) => x.n === n); if (!s) seasons.push(s = { n, episodes: [] });
         const info = Array.isArray(e.info) ? {} : e.info || {};
-        s.episodes.push({ kind: 'episode', id: text(e.id), n: number(e.episode_num), season: n, name: text(e.title) || `Episode ${e.episode_num}`, ext: text(e.container_extension) || 'mp4', plot: text(info.plot), icon: picture(info.movie_image), length: number(info.duration_secs) });
+        s.episodes.push({ kind: 'episode', id: text(e.id), n: number(e.episode_num), season: n, name: text(e.title) || `Episode ${e.episode_num}`, ext: text(e.container_extension) || 'mp4', plot: text(info.plot), icon: picture(info.movie_image), length: seconds(info) });
       }
       seasons.sort((a, b) => a.n - b.n); seasons.forEach((s) => s.episodes.sort((a, b) => a.n - b.n));
       const back = Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path;
@@ -116,7 +123,7 @@ export function connect(login, get) {
     addresses(item, hlsFirst) {
       // The chosen version in both formats, then the other versions of the same channel.
       if (item.kind === 'live') { const both = (id) => { const a = [stream('live', id, 'ts'), stream('live', id, 'm3u8')]; return hlsFirst ? a.reverse() : a; }; return [item.id, ...(item.versions || []).map((v) => v.id).filter((id) => id !== item.id).slice(0, 3)].reduce((a, id) => a.concat(both(id)), []); }
-      return [stream(item.kind === 'film' ? 'movie' : 'series', item.id, item.ext)];
+      return [{ id: item.id, ext: item.ext }, ...(item.kind === 'film' && item.versions || []).filter((v) => v.id !== item.id)].map((v) => stream(item.kind === 'film' ? 'movie' : 'series', v.id, v.ext || item.ext));
     },
   };
 }

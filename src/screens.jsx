@@ -25,7 +25,7 @@ export function Search({ open, watch, more }) {
     const me = ++turn.current, stale = () => me !== turn.current; if (q.trim().length < 2) { set({}); return undefined; }
     const t = setTimeout(async () => {
       set({ busy: true }); let out = {}, bad = 0, why;
-      for (const k of ['live', 'film', 'series']) try { const [cs, mine] = await Promise.all([x.categories(k), groups(k)]), keep = new Set(mine.map((g) => g.id)), skip = new Set(cs.filter((c) => !keep.has(c.id)).map((c) => c.id)), found = await x.search(k, q, skip, 60, stale); if (stale()) return; out = Object.assign({}, out, { [k]: k === 'live' ? found : found.map((i) => Object.assign(i, title(i.name))) }); set({ busy: k !== 'series', out }); } catch (e) { if (stale()) return; bad++; why = e.kind; }
+      for (const k of ['live', 'film', 'series']) try { const [cs, mine] = await Promise.all([x.categories(k), groups(k)]), keep = new Set([].concat(...mine.map((g) => g.ids))), skip = new Set(cs.filter((c) => !keep.has(c.id)).map((c) => c.id)), found = await x.search(k, q, skip, 60, stale); if (stale()) return; out = Object.assign({}, out, { [k]: k === 'live' ? found : found.map((i) => Object.assign(i, title(i.name))) }); set({ busy: k !== 'series', out }); } catch (e) { if (stale()) return; bad++; why = e.kind; }
       set({ out, trouble: bad === 3 ? why || 'server' : null });
     }, 600); return () => clearTimeout(t);
   }, [q]);
@@ -53,7 +53,7 @@ export function Settings({ account, login, countries }) {
     <h2>TV guide</h2><button class="f opt" onClick={() => book.open(s.regions || [], true)}><span><b>Update listings</b><small>{listing}</small></span></button>
     <h2>Account</h2><div class="opt flat"><span><b>{login.user}</b><small>{[login.server.replace(/^https?:\/\//, ''), account && account.ends > 0 && `ends ${new Date(account.ends).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, account && account.screens > 0 && `${account.screens} screen${account.screens > 1 ? 's' : ''} at once`].filter(Boolean).join(' · ')}</small></span></div>
     <button class="f opt danger" onClick={() => sure ? saved.forget() : ask(true)} onBlur={() => ask(false)}><span><b>{sure ? 'Press OK again to sign out' : 'Sign out'}</b><small>Removes your login, favourites and history from this device.</small></span></button>
-    <p class="fine">Nan’s Telly {VERSION}. Open source. Channels, movies and series come from your provider; listings for your countries come from epgshare01.online.</p></div></div>;
+    <p class="fine">Nan’s Telly {VERSION}. Open source. Channels, movies and series come from your provider; listings come from epgshare01.online, epg.pw and the Freeview guide.</p></div></div>;
 }
 export function Login({ done }) {
   const [v, set] = useState({ server: '', user: '', pass: '' }), [s, say] = useState({}), form = useRef(); useEffect(() => { landFirst('.login .f'); }, []);

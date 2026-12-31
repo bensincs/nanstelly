@@ -12,14 +12,14 @@ export function Player({ items, at, fresh }) {
   // Held down, skipping speeds up; the picture only moves once you let go.
   const seek = (by) => { const c = r.current, now = Date.now(); c.runs = now - (c.when || 0) < 450 ? (c.runs || 0) + 1 : 0; c.when = now; const jump = by * (c.runs > 14 ? 60 : c.runs > 5 ? 30 : 10); c.want = Math.max(0, Math.min((c.s.d || 1e9) - 2, (c.want == null ? c.s.t : c.want) + jump)); set((o) => Object.assign({}, o, { t: c.want })); wake(); clearTimeout(c.seeking); c.seeking = setTimeout(() => { video.seek(c.want); setTimeout(() => { c.want = null; }, 700); }, 350); };
   useEffect(() => {
-    const c = r.current, url = x.addresses(item, hlsFirst)[0], got = !fresh && seen.get(item); let tries = 0, dead = false, wait, saved = 0, from = got ? got.t : 0, lost; c.want = null; set({ state: 'waiting', t: from, d: got ? got.d : 0 }); setTracks({ audio: [], subs: [] }); open(false); wake();
-    const trouble = () => { if (++tries >= 3) { video.close(); set((o) => Object.assign({}, o, { state: 'broken' })); return; } set((o) => Object.assign({}, o, { state: 'waiting' })); wait = setTimeout(() => video.open(url, from, false), 800 * tries); };
+    const c = r.current, urls = x.addresses(item, hlsFirst), got = !fresh && seen.get(item); let tries = 0, dead = false, wait, saved = 0, from = got ? got.t : 0, lost; c.want = null; set({ state: 'waiting', t: from, d: got ? got.d : 0 }); setTracks({ audio: [], subs: [] }); open(false); wake();
+    const trouble = () => { if (++tries >= Math.max(3, urls.length)) { video.close(); set((o) => Object.assign({}, o, { state: 'broken' })); return; } set((o) => Object.assign({}, o, { state: 'waiting' })); wait = setTimeout(() => video.open(urls[tries % urls.length], from, false), 600 * tries); };
     video.listen((e) => {
       if (dead) return;
       if (e.type === 'time') { if (c.want == null) set((o) => Object.assign({}, o, { t: e.t, d: e.d || o.d })); if (e.d) { from = e.t; if (Math.abs(e.t - saved) > 10) { saved = e.t; tries = 0; seen.save(item, e.t, e.d); } lost = e; } }
       else if (e.type === 'state') { set((o) => Object.assign({}, o, { state: e.state })); if (e.state === 'playing') wake(); else if (e.state === 'paused') show(true); } else if (e.type === 'tracks') setTracks({ audio: e.audio || [], subs: e.subs || [] });
       else if (e.type === 'ended') { seen.save(item, 1, 1); lost = null; if (items[c.n + 1]) go(c.n + 1); else window.nanKey('back'); } else if (e.type === 'error') trouble();
-    }); video.open(url, from, false);
+    }); video.open(urls[0], from, false);
     return () => { dead = true; clearTimeout(wait); clearTimeout(c.seeking); video.close(); if (lost) seen.save(item, lost.t, lost.d); seen.tell(); };
   }, [n, retry]);
   useEffect(() => () => clearTimeout(hide.current), []);

@@ -36,8 +36,8 @@ function Grid({ items, group, watch, more, watched, playing }) {
 /** The channel list, shared by the guide and by changing channel. */
 export function useChannels(on) {
   useStore(); const v = useBook(), s = settings.get(), k = JSON.stringify([on, s.regions, s.hideAdult, s.unlabelled]), gs = useLoad(() => on ? groups('live') : new Promise(() => {}), [k]), [pick, set] = useState('all'), n = loved.all().filter((i) => i.kind === 'live').length;
-  const many = gs.data && (!(s.regions || []).length || gs.data.length > 60), now = !gs.data ? null : pick === 'all' && many || pick !== 'all' && pick !== 'loved' && !gs.data.some((g) => g.id === pick) ? many ? gs.data[0] && gs.data[0].id : 'all' : pick, raw = useLoad(() => !now ? new Promise(() => {}) : now === 'loved' ? [] : rawChannels(now === 'all' ? gs.data : gs.data.filter((g) => g.id === now)), [now, gs.data]);
-  const items = useMemo(() => now === 'loved' ? loved.all().filter((i) => i.kind === 'live').map((c, q) => Object.assign({}, c, { num: q + 1 })) : raw.data ? line(raw.data) : null, [raw.data, v, now, now === 'loved' && n]);
+  const many = gs.data && !(s.regions || []).length, now = !gs.data ? null : pick === 'all' && many || !['all', 'loved'].includes(pick) && !gs.data.some((g) => g.id === pick) ? many ? gs.data[0] && gs.data[0].id : 'all' : pick, raw = useLoad(() => !now ? new Promise(() => {}) : now === 'loved' ? [] : rawChannels(now === 'all' ? gs.data.filter((g) => !g.loop) : gs.data.filter((g) => g.id === now)), [now, gs.data]);
+  const items = useMemo(() => now === 'loved' ? loved.all().filter((i) => i.kind === 'live').map((c, q) => Object.assign({}, c, { num: q + 1 })) : raw.data ? line(raw.data) : null, [raw.data, v, now, now === 'loved' && n]);   // channels with listings first, everything else after them
   return { gs, many, now, pick: set, items, raw };
 }
 export function Guide({ ch, watch, more, go }) {
@@ -45,7 +45,7 @@ export function Guide({ ch, watch, more, go }) {
   useEffect(() => { if (first.current && items) { first.current = false; at(here >= 0 ? here : 0); setTimeout(() => { if (!document.activeElement || !document.activeElement.closest('.grid,.pills,.menu-bar')) landFirst('.grid [data-watched] .now') || landFirst('.grid [data-watched] .f') || landFirst('.grid .f') || landFirst('.pills .f'); }, 30); } }, [!!items]);
   const bad = gs.trouble ? <Notice kind={gs.trouble} again={gs.again} /> : gs.data && !gs.data.length ? <Notice kind="region" again={() => go('settings')} label="Open Settings" /> : raw.trouble ? <Notice kind={raw.trouble} again={raw.again} /> : !items ? <Spinner>Loading channels</Spinner> : !items.length ? <Notice kind={now === 'loved' ? 'loved' : 'empty'} /> : null;
   return <div class="page guide"><Window open={() => watch()} />{listing()}
-    {gs.data && gs.data.length > 0 && <div class="pills strip" data-group data-keep>{[!many && { id: 'all', name: 'All channels' }, { id: 'loved', name: 'Favourites' }, ...gs.data].filter(Boolean).map((g) => <button key={g.id} class="f pill" aria-current={now === g.id} onClick={() => { at(null); ch.pick(g.id); }}>{g.name}</button>)}</div>}
+    {gs.data && gs.data.length > 0 && <div class="pills strip" data-group data-keep>{[!many && { id: 'all', name: 'All channels' }, { id: 'loved', name: 'Favourites' }, ...gs.data.filter((q) => !q.loop), ...gs.data.filter((q) => q.loop)].filter(Boolean).map((g) => <button key={g.id} class="f pill" aria-current={now === g.id} onClick={() => { at(null); ch.pick(g.id); }}>{g.name}</button>)}</div>}
     {bad ? <div class="under">{bad}</div> : <Grid items={items} group={now} watch={(n) => watch(items, n)} more={more} watched={start} playing={t.item && t.item.key} />}</div>;
 }
 const listing = () => book.state === 'loading' && !book.index.size ? <p class="note" role="status"><i class="spin" />Downloading TV listings</p> : null;

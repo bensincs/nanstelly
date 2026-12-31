@@ -1,7 +1,8 @@
 // Moves the highlight with a remote or arrow keys. Anything with class "f" can be landed on.
 import { keyboard } from './device.js';
 const back = [], keys = [];
-export const onBack = (f) => { back.push(f); return () => back.splice(back.indexOf(f), 1); };
+/** The newest listener hears Back first. The app itself asks to go last, whatever order things appeared in. */
+export const onBack = (f, last) => { if (last) back.unshift(f); else back.push(f); return () => back.splice(back.indexOf(f), 1); };
 /** A screen can take keys before normal movement does. Return true to say it was handled. */
 export const onKey = (f) => { keys.push(f); return () => keys.splice(keys.indexOf(f), 1); };
 export function goBack() { for (let i = back.length - 1; i >= 0; i--) if (back[i]()) return true; return false; }
@@ -25,9 +26,8 @@ document.addEventListener('focusin', (e) => { const g = e.target.closest && e.ta
 // In the guide, up and down keep to the same time of day however long the programmes are.
 let when = null;
 function timeline(from, line, dir) {
-  const menu = document.querySelector('.menu-bar [aria-current=true]');
   const r = from.getBoundingClientRect(), all = Array.from(line.querySelectorAll('.f'));
-  if (dir === 'left' || dir === 'right') { const to = all[all.indexOf(from) + (dir === 'left' ? -1 : 1)]; if (to) when = Math.max(to.getBoundingClientRect().left, all[0].getBoundingClientRect().left) + 4; else if (dir === 'left' && +line.dataset.first) return menu; else line.dispatchEvent(new CustomEvent('page', { bubbles: true, detail: { n: +line.dataset.line, dir, from: +from.dataset.from, to: +from.dataset.to } })); return to || from; }
+  if (dir === 'left' || dir === 'right') { const to = all[all.indexOf(from) + (dir === 'left' ? -1 : 1)]; if (to) when = Math.max(to.getBoundingClientRect().left, all[0].getBoundingClientRect().left) + 4; else line.dispatchEvent(new CustomEvent('page', { bubbles: true, detail: { n: +line.dataset.line, dir, from: +from.dataset.from, to: +from.dataset.to } })); return to || from; }
   const next = line.parentElement.parentElement.querySelector(`[data-line="${+line.dataset.line + (dir === 'up' ? -1 : 1)}"]`); if (!next) return null;
   if (from.matches('.now') && next.querySelector('.now')) return next.querySelector('.now');
   if (when == null || when < r.left || when > r.right) when = r.left + 4;
@@ -37,12 +37,13 @@ export function move(dir) {
   const from = document.activeElement, all = Array.from(layer().querySelectorAll('.f')).filter((e) => e !== from && shown(e));
   if (!from || !from.classList.contains('f') || !layer().contains(from)) return landFirst();
   const line = from.closest('[data-line]'), page = document.querySelector('.page'), menu = document.querySelector('.menu-bar [aria-current=true]');
-  if (from.closest('.menu-bar') && dir === 'right') return land(inPage && inPage.isConnected && shown(inPage) ? inPage : page && page.querySelector('.f'));
+  if (from.closest('.menu-bar') && dir === 'down') return land(inPage && inPage.isConnected && shown(inPage) ? inPage : page && page.querySelector('.f'));
   if (line) { const to = timeline(from, line, dir); if (to) return land(to); }
   const a = from.getBoundingClientRect(), group = from.closest('[data-group]'), side = dir === 'left' || dir === 'right'; let best = null, low = Infinity;
   const inMenu = !!from.closest('.menu-bar');
   for (const e of all) {
-    if (!inMenu && e.closest('.menu-bar')) continue;   // the menu is only ever to the left
+    if (group && (inMenu || side && group.matches('.strip,.acts')) && e.closest('[data-group]') !== group) continue;   // sideways stays in the row
+    if (!inMenu && e.closest('.menu-bar')) continue;   // the bar is only ever reached from the top of a page
     const r = e.getBoundingClientRect(); if (!r.width) continue;
     const ahead = dir === 'left' ? a.left - r.right : dir === 'right' ? r.left - a.right : dir === 'up' ? a.top - r.bottom : r.top - a.bottom; if (ahead < -Math.min(12, (side ? r.width : r.height) / 2)) continue;
     const off = side ? Math.max(0, r.top - a.bottom, a.top - r.bottom) : Math.max(0, r.left - a.right, a.left - r.right), mid = side ? Math.abs(r.top + r.height / 2 - a.top - a.height / 2) : from.closest('.strip') && e.closest('.strip') ? Math.abs(r.left - a.left) : Math.abs(r.left + r.width / 2 - a.left - a.width / 2);   // rows of tiles line up by their left edges
@@ -51,8 +52,7 @@ export function move(dir) {
 let near = 1; if (g && g !== group) { const q = g.getBoundingClientRect(); if (side ? q.top < a.bottom && q.bottom > a.top : q.left < a.right && q.right > a.left) near = .08; }   // a whole column or row counts as next to you, even where it is empty
     const score = Math.max(0, ahead) + (off * 3 + mid * (side ? .3 : .6)) * near + stranger; if (score < low) { low = score; best = e; }
   }
-  if (group && (inMenu || side && group.matches('.strip,.acts')) && (!best || best.closest('[data-group]') !== group)) best = null;
-  if (!best && dir === 'left' && menu && page && page.contains(from)) best = menu;
+  if (!best && dir === 'up' && menu && page && page.contains(from)) best = menu;
   if (!best) return false;
   const keep = best.closest('[data-keep]'); if (keep && !side && keep !== group) best = keep.querySelector('[aria-current=true]') || best;   // menus are entered where you left them
   const row = best.closest('[data-line]'); if (row && !line) { best = row.querySelector('.now') || row.querySelector('.f'); when = null; }

@@ -7,12 +7,12 @@ import { book, start, x } from './service.js';
 import { tv } from './tv.js';
 import { All, Films, Series } from './browse.jsx';
 import { Guide, useChannels } from './guide.jsx';
-import { Telly, Window } from './telly.jsx';
+import { Telly } from './telly.jsx';
 import { Countries, Detail, Login, Search, Settings, Sheet } from './screens.jsx';
 import { Player } from './player.jsx';
 import { Clock } from './ui.jsx';
 const fit = () => { document.documentElement.style.fontSize = Math.min(innerWidth, innerHeight * 16 / 9) * .0125 + 'px'; }; fit(); addEventListener('resize', fit);
-const TABS = [['tv', 'Live TV'], ['guide', 'TV Guide'], ['film', 'Movies'], ['series', 'Series'], ['search', 'Search'], ['settings', 'Settings']];
+const TABS = [['guide', 'Live TV'], ['film', 'Movies'], ['series', 'Series'], ['search', 'Search'], ['settings', 'Settings']];
 start(saved.get()); { const last = recent.all()[0]; if (saved.get() && last) tv.tune([last], 0); }   // like any telly: on, and where you left it
 function App() {
   const [login, set] = useState(saved.get), [account, setAccount] = useState(null), [tab, go] = useState('tv'), [stack, put] = useState([]), focus = useRef([]), st = useRef(), [where, move] = useState(() => settings.get().regions); st.current = { stack, tab, login };
@@ -21,18 +21,18 @@ function App() {
   const picking = stack.some((p) => p.countries), key = login && !picking && where ? where.join() : null; useEffect(() => { if (key !== null) book.open(key.split(',').filter(Boolean)); }, [key]);   // wait until you have finished choosing
   const ch = useChannels(login && where && !picking ? login.server + login.user : null);
   useEffect(() => { const a = ch.items; if (!a || !a.length) return; if (!tv.item) tv.tune(a, 0); else if (tv.items.length < 2 || ch.now === 'all' || tv.items.length === a.length) tv.sync(a); }, [ch.items]);
-  // Films and series are somewhere else entirely: the channel is let go, which also frees the provider's one stream, and comes back with the telly.
-  const demand = tab === 'film' || tab === 'series', was = useRef(false); useEffect(() => { if (demand && !was.current) tv.hold(); else if (!demand && was.current && tv.held) tv.resume(); was.current = demand; }, [demand]);
+  // The live picture belongs to Live TV. Anywhere else the channel is let go, which also frees the provider's one stream, and comes back with the telly.
+  const demand = tab !== 'tv' && tab !== 'guide', was = useRef(false); useEffect(() => { if (demand && !was.current) tv.hold(); else if (!demand && was.current && tv.held) tv.resume(); was.current = demand; }, [demand]);
   const push = (p) => { focus.current.push(document.activeElement); put((a) => a.concat(p)); };
-  const pop = () => { const film = st.current.stack.slice(-1)[0], top = st.current.stack.length === 1; put((a) => a.slice(0, -1)); if (film && film.items && !['film', 'series'].includes(st.current.tab)) tv.resume(); const e = focus.current.pop(); setTimeout(() => { if (e && e.isConnected && e !== document.body) land(e); else if (!top || st.current.tab !== 'tv') landFirst(top ? '.page .f' : '.f'); }, 40); };
+  const pop = () => { const film = st.current.stack.slice(-1)[0], top = st.current.stack.length === 1; put((a) => a.slice(0, -1)); if (film && film.items && ['tv', 'guide'].includes(st.current.tab)) tv.resume(); const e = focus.current.pop(); setTimeout(() => { if (e && e.isConnected && e !== document.body) land(e); else if (!top || st.current.tab !== 'tv') landFirst(top ? '.page .f' : '.f'); }, 40); };
   useEffect(() => onBack(() => {
     const c = st.current; if (window.playerBack && window.playerBack()) return true; if (c.stack.length) { pop(); return true; } if (!c.login) { device.leave(); return false; }
     const menu = document.querySelector('.menu-bar [aria-current=true]'); if (c.tab !== 'guide' && menu && !menu.parentElement.contains(document.activeElement)) { land(menu); return true; } go('tv'); return true;
-  }), []);
+  }, true), []);
   useEffect(() => { if (login && where === null) put((a) => a.some((p) => p.countries) ? a : a.concat({ countries: true })); }, [login, where]);
   if (!login) return <Login done={(l, a) => { start(l); setAccount(a); set(l); }} />;
   const watch = (items, n) => { if (items) tv.tune(items, n); go('tv'); }, open = (item) => push({ item }), play = (items, at, fresh) => { tv.hold(); push({ items, at, fresh }); }, more = (item, p, w) => push({ sheet: item, p, watch: w }), all = (kind, group) => push({ all: kind, group }), props = { go, open, play, more, all, watch }, last = stack[stack.length - 1];
-  return <><main class={'base on-' + tab + (stack.some((p) => !p.sheet) ? ' away' : '')} aria-hidden={!!stack.length}>{tab === 'tv' ? where && !picking && <Telly guide={() => go('guide')} /> : <>{['search', 'settings'].includes(tab) && <Window key={stack.some((p) => p.items) + ''} open={() => go('tv')} />}<nav class="menu-bar" data-group data-keep aria-label="Main"><Clock />{TABS.map(([k, t]) => <button key={k} class="f" aria-current={tab === k} onClick={() => go(k)}>{t}</button>)}</nav>
+  return <><main class={'base on-' + tab + (stack.some((p) => !p.sheet) ? ' away' : '')} aria-hidden={!!stack.length}>{tab === 'tv' ? where && !picking && <Telly guide={() => go('guide')} /> : <><nav class="menu-bar" data-group data-keep aria-label="Main">{TABS.map(([k, t]) => <button key={k} class="f" aria-current={tab === k} onClick={() => go(k)}>{t}</button>)}<Clock /></nav>
       {tab === 'guide' ? <Guide ch={ch} {...props} /> : tab === 'search' ? <Search {...props} /> : tab === 'settings' ? <Settings account={account} login={login} countries={() => push({ countries: true })} /> : tab === 'film' ? <Films {...props} /> : <Series {...props} />}</>}</main>
     {stack.map((p, i) => <div key={i} class={i < stack.length - 1 && !last.sheet ? 'away' : ''}>{p.items ? <Full><Player {...p} /></Full> : p.countries ? <Countries done={pop} /> : p.all ? <All kind={p.all} group={p.group} {...props} /> : p.sheet ? <Sheet item={p.sheet} p={p.p} watch={p.watch} open={() => open(p.sheet)} close={pop} /> : <Detail {...props} item={p.item} />}</div>)}</>;
 }
