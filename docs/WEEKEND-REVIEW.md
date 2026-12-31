@@ -119,3 +119,16 @@ The second 20 are planned from what the first 20 turn up.
 **31. The copy that works.** If the first copy of a channel fails and another plays, that one is tried first next time. A stream that connects but shows nothing is given up on after 20 seconds; before, it would spin for ever.
 
 **32. At a glance.** Search now opens with films on TV tonight, live sport over the next day, and what you watched recently.
+
+**28. Signing in.** Show password, because typing one blind with a remote is miserable. One long link from a provider now fills in all three boxes. The emulator run caught Down from the password box landing on Show password instead of Sign in; fixed.
+
+**29. Other countries.** Providers put where they got a channel in front of its name ("WOW:", "Play+:", "CA EN:"), which hid it from the guide and listed it twice. Fixed everywhere at once. Channels with something on: Germany 28% to 37%, Netherlands 13% to 21%, Czechia 32% to 68%, Belgium 48% to 60%, Balkans 34% to 50%, India 29% to 40%.
+
+**33. Favourites.** Hold OK on one to move it to the top.
+
+**36. Privacy.** No login, server name or key in any commit on this branch. No known faults in the libraries that ship. The only outside addresses are the listings sites, artwork your provider links to, and the location check on the Connection page.
+
+**37. Reading the code again.** Three faults found and fixed: picking an unnamed "Track 2" would have been remembered and used on every channel; pause during the next-episode card closed the card; Quality ticked the wrong copy when a fallback was playing. Search also lost its films, sport and programmes if the guide had been left on PPV.
+
+**38. Pictures and guides.** Every README picture retaken, with new ones for tonight's films and sport and for the VPN check. The remote guide covers films and series. New photos credited.
+
