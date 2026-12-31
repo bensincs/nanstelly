@@ -1,7 +1,7 @@
 // Real listings, from free public XMLTV guides (see regions.js). Fetched by this device, straight from there, with nothing about you in the request.
 import { Gunzip } from 'fflate';
 import { get } from './device.js';
-import { key, pretty, standIn } from './names.js';
+import { guideName, homely, key, pretty, standIn } from './names.js';
 import { feedsFor, zoneOf } from './regions.js';
 const HOME = () => window.FEEDS || 'https://epgshare01.online/epgshare01/', HOUR = 3600e3, STALE = 10 * HOUR, AHEAD = 50 * HOUR;
 const breathe = () => new Promise((r) => setTimeout(r, 0));
@@ -44,7 +44,8 @@ export const book = {
   /** zone: which country's channels these are. UK and Irish ones are looked up together, others apart. */
   add(v, extra, zone = 'UK', stream) {
     const Z = zone + (stream ? '~' : '/');
-    for (const c of v.channels) { const shows = v.shows[c.id]; if (!shows) continue; const k = Z + key(c.name, true), it = { id: c.id, name: k === 'UK/BBC1' ? 'BBC One' : pretty(c.name, true), icon: c.icon, shows, hd: /HD/.test(c.name) }; const had = this.index.get(k); if (!had || !extra && it.hd && !had.hd && had.shows.length <= shows.length * 2) this.index.set(k, it); }
+    const put = (name, c, shows, spare) => { const k = Z + key(name, true), it = { id: c.id, name: k === 'UK/BBC1' ? 'BBC One' : pretty(name, true), icon: c.icon, shows, hd: /HD/.test(c.name) }; const had = this.index.get(k); if (!had || !spare && !extra && it.hd && !had.hd && had.shows.length <= shows.length * 2) this.index.set(k, it); };
+    const later = []; for (const c of v.channels) { const shows = v.shows[c.id]; if (!shows) continue; const n = guideName(c.name); if (n.home && n.home !== zone) later.push([n.name, c, shows, true]); else put(n.name, c, shows); if (n.any) later.push([n.any, c, shows, true]); } later.forEach((a) => put(...a));
     [['UK/STV', 'UK/STVCENTRAL']].forEach(([a, b]) => { const c = this.index.get(b); if (c && !this.index.has(a)) this.index.set(a, Object.assign({}, c, { name: '' })); });
     this.at = this.at ? Math.min(this.at, v.at) : v.at;
   },
@@ -63,7 +64,7 @@ export const book = {
     if (!this.index.size || item.show) return null; const full = item.key || key(item.raw || item.name), cut = full.indexOf('/'), zone = cut > 0 ? full.slice(0, cut) : item.zone || this.main, k = full.slice(cut + 1), Z = zone + '/', id = item.epg && key(item.epg.replace(/\.[a-z]{2,3}$/i, '').replace(/[._]/g, ' '));
     const one = (n) => this.index.get(Z + n), stream = this.index.get(zone + '~' + k), c = item.stream && stream || one(k); if (c) return c === stream ? Object.assign({}, c, { stream: true }) : c;
     if (/\+1$/.test(k)) { const b = one(k.slice(0, -2)); if (b) return Object.assign({}, b, { name: b.name && b.name + ' +1', later: HOUR }); }
-    const near = standIn(k), other = near && one(near); if (other) return Object.assign({}, other, { loose: true });
+    const near = standIn(k), short = homely(k, zone), other = near && one(near) || short !== k && one(short); if (other) return Object.assign({}, other, { loose: true });
     const by = id && id.length > 2 && one(id); return by ? Object.assign({}, by, { loose: true }) : stream ? Object.assign({}, stream, { stream: true }) : null;   // the provider's own label is often a near neighbour: good for listings, not proof of being the same channel
   },
   shows(item) { const c = this.find(item); if (!c) return null; const n = Date.now(), l = c.later || 0; const a = c.shows.filter((p) => p.to + l > n); return l ? a.map((p) => Object.assign({}, p, { from: p.from + l, to: p.to + l })) : a; },

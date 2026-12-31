@@ -15,9 +15,9 @@ const GENRES = [[/IRELAND|IRISH/i, 'Ireland'], [/SPORT/i, 'Sports'], [/CINEMA|MO
 const FIRST = [/^new|latest|release/i, /^top|imdb|trend/i, /^(action|comedy|drama|thriller|family|kids|horror|romance|adventure|science|documentar|crime|english)/i, /^(netflix|disney|amazon|apple|hbo|paramount|sky|discovery|peacock|showtime|marvel)/i];
 /** Every group you want to see, with versions of the same group put together: { id, ids, raw, name, loop } */
 export async function groups(kind) {
-  const s = settings.get(), chosen = s.regions || [], all = await x.categories(kind), keep = all.filter((c) => !divider(c.name) && !(s.hideAdult && adult(c.name)) && allowed(c.name, chosen, s.unlabelled)), by = new Map();
+  const s = settings.get(), chosen = s.regions || [], all = await x.categories(kind), keep = all.filter((c) => !divider(c.name) && !(s.hideAdult && adult(c.name)) && (allowed(c.name, chosen, s.unlabelled) || kind === 'live' && MIXED.test(c.name))), by = new Map();
   for (const c of keep) {
-    const zone = kind === 'live' ? away(c.name) : null, off = kind === 'live' && loop(c.name), bare = pretty(withoutRegion(c.name, true)), g = kind === 'live' && !off && GENRES.find((q) => q[0].test(c.name)), name = !chosen.length ? c.name.normalize('NFKC').trim() : off ? /PPV|EVENTS?\b|REPLAY/i.test(c.name) && !/24\s*\/\s*7/.test(c.name) ? 'PPV' : '24/7 shows' : g ? g[1] : bare, k = zone && !off && !g ? 'zone' + zone : name.toLowerCase(), had = by.get(k);
+    const zone = kind === 'live' ? away(c.name) : null, wide = kind === 'live' && WIDE.test(c.name), off = wide || kind === 'live' && loop(c.name), bare = pretty(withoutRegion(c.name, true)), g = kind === 'live' && !off && GENRES.find((q) => q[0].test(c.name)), name = !chosen.length ? c.name.normalize('NFKC').trim() : wide ? 'World sport' : off ? /PPV|EVENTS?\b|REPLAY/i.test(c.name) && !/24\s*\/\s*7/.test(c.name) ? 'PPV' : '24/7 shows' : g ? g[1] : bare, k = zone && !off && !g ? 'zone' + zone : name.toLowerCase(), had = by.get(k);
     if (had) { had.ids.push(c.id); had.raws.push(c.name); } else by.set(k, { id: k, ids: [c.id], raws: [c.name], raw: c.name, name, loop: off, extra: !!zone && !off && !g });
   }
   const place = kind === 'live' ? (g) => g.loop ? 99 : SHOWN.includes(g.name) ? SHOWN.indexOf(g.name) : 50 : (g) => { const n = FIRST.findIndex((q) => q.test(g.name)); return n < 0 ? 9 : n; };
@@ -28,7 +28,9 @@ export async function census() {
   const count = {}, all = (await Promise.all(['live', 'film', 'series'].map((k) => x.categories(k).catch(() => [])))).reduce((a, b) => a.concat(b), []);
   for (const c of all) { const r = regionsOf(c.name); if (r && r.length === 1) count[r[0]] = (count[r[0]] || 0) + 1; } return count;
 }
-const local = (i, g) => { const c = settings.get().regions || []; return regionsOf(g || '') || !c.length ? true : allowed(i.name, c); };   // groups that do not say where they are from can still hold channels that do
+// "8K| SPORT" holds every country's channels, each saying which; "HR| HORSE RACING" and the like are one sport from all over.
+const MIXED = /^\W*[48]K\W+.*SPORT/i, WIDE = /^\W*(HR\W+HORSE|TS\W+TENNIS LIVE|WT\W+WORLD CRICKET)/i;
+const local = (i, g) => { const c = settings.get().regions || []; if (c.length && MIXED.test(g || '')) return !!regionsOf(i.name) && allowed(i.name, c); return !WIDE.test(g || '') && regionsOf(g || '') || !c.length ? true : allowed(i.name.replace(/^HR: */, ''), c); };   // groups that do not say where they are from can still hold channels that do
 /** The films or series in a group, each one once, with its other versions kept in reserve. */
 export async function titles(kind, group) {
   const lists = await Promise.all(group.ids.slice(0, 6).map((id) => x.items(kind, id).catch((e) => { if (group.ids.length === 1) throw e; return []; }))), by = new Map();
@@ -38,10 +40,11 @@ export async function titles(kind, group) {
 // Groups that hold a country's actual channels, rather than its local stations and streaming services' loops.
 const PROPER = /[|:]\s*(ENTERTAINMENT|NEWS|MOVIES|KIDS|SPORTS?|DOCUMENTAR\w+|MUSIC)\b/i;
 /** Things worth a tab of their own, wherever the provider has put them: channels, streaming channels and live events. */
-export const TOPICS = { golf: { name: 'Golf', has: /GOLF/i, group: /GOLF|MASTERS PPV|PRIME(?= )|\bROKU\b|\|\s*TV\b/i, item: /\bgolf|\bPGA\b|DP WORLD TOUR|RYDER CUP|\bLIV GOLF|^(US: )?THE MASTERS -|SOLHEIM/i, empty: /^[\s:]*golf\s*\d*[\s:]*$/i }, dazn: { name: 'DAZN', has: /DAZN/i, group: /DAZN|\|\s*TV\b|\bROKU\b/i, item: /\bDAZN/i, empty: /^$/ } };
+export const TOPICS = { golf: { name: 'Golf', has: /GOLF/i, group: /GOLF|MASTERS PPV|PRIME(?= )|\bROKU\b|\|\s*TV\b/i, item: /\bgolf|\bPGA\b|DP WORLD TOUR|RYDER CUP|\bLIV GOLF|^(US: )?THE MASTERS -|SOLHEIM/i, empty: /^[\s:]*golf\s*\d*[\s:]*$/i }, dazn: { name: 'DAZN', has: /DAZN/i, group: /DAZN|\|\s*TV\b|\bROKU\b/i, item: /\bDAZN/i, empty: /^$/ },
+  racing: { name: 'Racing', has: /HORSE RACING/i, group: /HORSE RACING/i, all: /HORSE RACING/i, item: /\b(horse|racing tv|at the races|sports racing|greyhound|racing uk)/i, empty: /^$/ }, cricket: { name: 'Cricket', has: /CRICKET/i, group: /CRICKET/i, all: /WORLD CRICKET/i, item: /cricket|ckreckt|willow/i, empty: /^$/ }, tennis: { name: 'Tennis', has: /TENNIS/i, group: /TENNIS/i, all: /TENNIS/i, item: /tennis/i, empty: /^[\s:]*tennis\s*\d*[\s:]*$/i } };
 export async function topic(id, gs) {
-  const t = TOPICS[id], main = await rawChannels(gs.filter((g) => !g.loop)), extra = gs.filter((g) => g.loop).map((g) => { const at = g.raws.map((x, n) => t.group.test(x) ? n : -1).filter((n) => n >= 0); return Object.assign({}, g, { ids: at.map((n) => g.ids[n]), raws: at.map((n) => g.raws[n]) }); }).filter((g) => g.ids.length), more = extra.length ? await rawChannels(extra) : [], had = new Set(main.map((i) => i.id));
-  return main.concat(more.filter((i) => !had.has(i.id))).filter((i) => t.item.test(i.name) && !t.empty.test(i.name) && !(/THE MASTERS -/i.test(i.name) && new Date().getMonth() !== 3));   // those are only ever live in April
+  const t = TOPICS[id], main = await rawChannels(gs.filter((g) => !g.loop)), extra = gs.filter((g) => g.loop).map((g) => { const at = g.raws.map((x, n) => t.group.test(x) ? n : -1).filter((n) => n >= 0); return Object.assign({}, g, { ids: at.map((n) => g.ids[n]), raws: at.map((n) => g.raws[n]) }); }).filter((g) => g.ids.length), more = extra.length ? await rawChannels(extra) : [], had = new Set(main.map((i) => i.id)), whole = t.all ? new Set(extra.reduce((a, g) => a.concat(g.ids.filter((id, n) => t.all.test(g.raws[n]))), [])) : new Set();
+  return main.concat(more.filter((i) => !had.has(i.id))).filter((i) => (t.item.test(i.name) || whole.has(i.cat)) && !t.empty.test(i.name) && !(/THE MASTERS -/i.test(i.name) && new Date().getMonth() !== 3));   // those are only ever live in April
 }
 const real = (i, off) => !divider(i.name) && i.type !== 'movie' && i.type !== 'series' && !/\bINFO\b|NO (EVENT|GAME|MATCH)/i.test(i.name) && !(off && (blank(i.name) || over(i.name))) && (off || i.type !== 'created_live' && !loop(i.name) && !titled(i.name));
 // Groups made of one programme or film series on a loop, and ones that relay free streaming channels, which have guides of their own.
