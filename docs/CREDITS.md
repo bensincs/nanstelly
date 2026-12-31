@@ -26,6 +26,9 @@ The channels, programmes and series are invented. The pictures were cropped and 
 | [Лиса-огневка на фоне Вилючинского вулкана.jpg](https://commons.wikimedia.org/wiki/File:%D0%9B%D0%B8%D1%81%D0%B0-%D0%BE%D0%B3%D0%BD%D0%B5%D0%B2%D0%BA%D0%B0_%D0%BD%D0%B0_%D1%84%D0%BE%D0%BD%D0%B5_%D0%92%D0%B8%D0%BB%D1%8E%D1%87%D0%B8%D0%BD%D1%81%D0%BA%D0%BE%D0%B3%D0%BE_%D0%B2%D1%83%D0%BB%D0%BA%D0%B0%D0%BD%D0%B0.jpg) | NadezhdaKhaustova | CC BY-SA 4.0 |
 | [2018 - Keselo fortress.jpg](https://commons.wikimedia.org/wiki/File:2018_-_Keselo_fortress.jpg) | Moahim | CC BY-SA 4.0 |
 | [Castle Combe Circuit MMB 98 Mini 7s and Mini Miglia Championship.jpg](https://commons.wikimedia.org/wiki/File:Castle_Combe_Circuit_MMB_98_Mini_7s_and_Mini_Miglia_Championship.jpg) | mattbuck | CC BY-SA 3.0 |
+| [Castle Combe Circuit MMB 86 Castle Combe Classic Series.jpg](https://commons.wikimedia.org/wiki/File:Castle_Combe_Circuit_MMB_86_Castle_Combe_Classic_Series.jpg) | mattbuck | CC BY-SA 3.0 |
+| [Castle Combe Circuit MMB 95 Mini 7s and Mini Miglia Championship.jpg](https://commons.wikimedia.org/wiki/File:Castle_Combe_Circuit_MMB_95_Mini_7s_and_Mini_Miglia_Championship.jpg) | mattbuck | CC BY-SA 3.0 |
+| [Castle Combe Circuit MMB A2 Castle Combe Formula Ford 1600 Championship.jpg](https://commons.wikimedia.org/wiki/File:Castle_Combe_Circuit_MMB_A2_Castle_Combe_Formula_Ford_1600_Championship.jpg) | mattbuck | CC BY-SA 3.0 |
 | [James Webb Space Telescope NIRCam Image of the “Cosmic Cliffs” in Carina Nebula](https://images.nasa.gov/details/carina_nebula) | STScI | public domain (NASA) |
 | [Morning Fog](https://stocksnap.io/photo/morning-fog-UTC9TOVAXW) | Elliott Chau | CC0 |
 | [Trenonatura steam train waiting in Torrentieri-Montalcino station](https://commons.wikimedia.org/w/index.php?curid=15423477) | Tr6637 | CC0 |

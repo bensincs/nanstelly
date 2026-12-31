@@ -39,6 +39,7 @@ export function move(dir) {
   const line = from.closest('[data-line]'), page = document.querySelector('.page'), menu = document.querySelector('.menu-bar [aria-current=true]');
   if (from.closest('.menu-bar') && dir === 'down') return land(inPage && inPage.isConnected && shown(inPage) ? inPage : page && page.querySelector('.f'));
   if (line) { const to = timeline(from, line, dir); if (to) return land(to); }
+  if (dir === 'down' && from.matches('input')) { const s = from.closest('.page') && from.closest('.page').querySelector('.strip .f'); if (s) return land(s); }   // a wide box leads to the start of the row, not its middle
   const a = from.getBoundingClientRect(), group = from.closest('[data-group]'), side = dir === 'left' || dir === 'right'; let best = null, low = Infinity;
   const inMenu = !!from.closest('.menu-bar');
   for (const e of all) {
