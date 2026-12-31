@@ -24,7 +24,8 @@ if (native) v.remove(); else {
     say({ type: 'tracks', audio: pick(v.audioTracks, (x) => x.enabled), subs: pick(v.textTracks, (x) => x.mode === 'showing') });
   };
   window.nanPage = {
-    open(url, start) { opened = true; v.className = 'on'; v.src = url; v.onloadedmetadata = () => { if (start) v.currentTime = start; }; const p = v.play(); if (p) p.catch((e) => { if (e.name === 'NotAllowedError') say({ type: 'state', state: 'paused' }); }); },
+    open(url, start) { opened = true; v.className = 'on'; v.src = window.NanDev ? window.NanDev(url) : url;   // NanDev only exists on the development server
+      v.onloadedmetadata = () => { if (start) v.currentTime = start; }; const p = v.play(); if (p) p.catch((e) => { if (e.name === 'NotAllowedError') say({ type: 'state', state: 'paused' }); }); },
     close() { opened = false; v.className = ''; v.pause(); v.removeAttribute('src'); v.load(); },
     track(type, id) { const l = type === 'audio' ? v.audioTracks : v.textTracks; if (l) Array.from(l).forEach((x, i) => { if (type === 'audio') x.enabled = String(i) === id; else x.mode = String(i) === id ? 'showing' : 'disabled'; }); tracks(); },
   };

@@ -43,6 +43,7 @@ For an LG TV, turn on [developer mode](https://webostv.developer.lge.com/develop
 
 ```sh
 npm run dev               # http://localhost:5180/both shows TV and phone, and refreshes on every save. Pretend provider: localhost:5181, login nan / biscuits
+./dev-vpn.sh              # the same, with everything going out through a VPN (needs Docker, see the top of the file)
 npm test                  # logic
 test/media.sh             # makes test clips, once
 test/ui.sh                # walks through the app in a browser
