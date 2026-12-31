@@ -54,3 +54,14 @@ test('listings survive being cut anywhere', () => {
   for (let n = 1; n < 300; n += 7) { const r = reader(now, now + 9e6); for (let i = 0; i < xml.length; i += n) r.read(xml.slice(i, i + n)); assert.deepEqual(Array.from(r.channels), [{ id: 'a.uk', name: 'A & B HD', icon: 'http://i/a.png' }]); assert.deepEqual(r.shows['a.uk'], [{ title: 'Tea & Cake', sub: '', about: 'Mm.', cat: 'Food', img: 'http://i/p.jpg', from: now - 36e5, to: now + 36e5 }]); }
   assert.equal(when('20260701120000 +0100'), Date.UTC(2026, 6, 1, 11));
 });
+test('listings refresh themselves, and old ones do until new ones arrive', async () => {
+  const { gzipSync } = await import('node:zlib'), { book } = await import('../src/listings.js'), clock = Date.now; let now = clock(), down = false, asked = [];
+  const stamp = (t) => new Date(t).toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000', xml = () => `<tv><channel id="b"><display-name>BBC One</display-name></channel><channel id="q"><display-name>Quest</display-name></channel><programme channel="b" start="${stamp(now - 6e5)}" stop="${stamp(now + 6e5)}"><title>On at ${Math.round((now - clock()) / 36e5)}</title></programme><programme channel="q" start="${stamp(now - 6e5)}" stop="${stamp(now + 6e5)}"><title>This channel is now closed</title></programme></tv>`;
+  Date.now = () => now; globalThis.fetch = async (u) => { asked.push(u); if (down) throw new Error('offline'); return new Response(gzipSync(xml())); }; const on = () => { const s = book.shows({ key: 'BBC1' }); return s && s[0] && s[0].title; };
+  try {
+    book.main = 'UK'; await book.open(['IE']); assert.equal(book.state, 'ready'); assert.equal(on(), 'On at 0'); assert.equal(book.shows({ key: 'QUEST' }), null, 'a notice is not a programme'); asked = []; await book.tick(); assert.equal(asked.length, 0, 'fresh ones are left alone');
+    now += 11 * 36e5; down = true; const before = book.index; await book.open(['IE']); assert.equal(book.state, 'ready'); assert.equal(book.index, before, 'a failed download loses nothing');
+    down = false; now += 2 * 36e5; book.tick(); for (let i = 0; i < 50 && on() !== 'On at 13'; i++) await new Promise((r) => setTimeout(r, 10)); assert.equal(on(), 'On at 13');
+    down = true; await book.open(['FI']); assert.equal(book.state, 'failed'); down = false; book.tick(); for (let i = 0; i < 50 && book.state !== 'ready'; i++) await new Promise((r) => setTimeout(r, 10)); assert.equal(book.state, 'ready', 'and it tries again by itself');
+  } finally { Date.now = clock; }
+});

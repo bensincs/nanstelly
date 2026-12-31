@@ -44,3 +44,19 @@ Using it
 The second 20 are planned from what the first 20 turn up.
 
 ## What happened
+
+**1. Scoreboard.** `test/coverage.mjs` measures any saved channel list against every guide the app uses.
+
+**2 and 3. Regions and names.** BBC and ITV regions use their network's programmes. About 90 renamed or misspelled channels now find their guide, which also merged 37 duplicate rows. Guides for Sweden, Norway and Brazil were downloaded but matched almost nothing, because they decorate their channel names; they work now.
+
+**4. Streaming channels.** Pluto, Samsung TV Plus, Roku and Plex guides, about 12 MB for the US, so only fetched when you open a tab that needs them. Compared with each other first: they agree about 80 to 90% of the time within a country, but not between countries, so countries are never mixed. One set of Plex files had the wrong times and was left out. Fixed a bug that read only the first channel of these files.
+
+**5. 24/7 shows.** Were one list of 3,000 with nothing to say. Now Kids, Comedy, Crime, Reality, Films, Series and Music, in alphabetical order, with proper names, and each says what it is.
+
+**6. US local stations.** 790 stations are recognised by call sign, duplicates merged (about 300 rows), named like "NBC 5 Dallas", and each one's listings are fetched when it is on screen.
+
+**7. Freshness.** Listings were only fetched when the app started. They now renew themselves while the telly is on, a failed download keeps the old ones, and old ones are shown at once while new ones arrive.
+
+**8. Accuracy.** Checked against the provider's own guide for 438 channels. Of those that differed, nearly all were the provider's placeholders, different wording, or the provider using the wrong feed for +1 and West Coast channels. Notices such as "This channel is now closed" are no longer shown as programmes.
+
+**9. Channel list.** A group labelled "8K" holds spare copies of most sport channels; they are now backups for the channels you have. Racing, Cricket and Tennis have tabs, using groups that were hidden before.

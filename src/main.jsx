@@ -21,6 +21,7 @@ function App() {
   const picking = stack.some((p) => p.countries), key = login && !picking && where ? where.join() : null; useEffect(() => { if (key !== null) book.open(key.split(',').filter(Boolean)); }, [key]);   // wait until you have finished choosing
   const ch = useChannels(login && where && !picking ? login.server + login.user : null);
   useEffect(() => { const a = ch.items; if (!a || !a.length) return; if (!tv.item) tv.tune(a, 0); else if (tv.items.length < 2 || ch.now === 'all' || tv.items.length === a.length) tv.sync(a); }, [ch.items]);
+  useEffect(() => { const i = setInterval(() => book.tick(), 5 * 60e3); return () => clearInterval(i); }, []);
   // The live picture belongs to Live TV. Anywhere else the channel is let go, which also frees the provider's one stream, and comes back with the telly.
   const demand = tab !== 'tv' && tab !== 'guide', was = useRef(false); useEffect(() => { if (demand && !was.current) tv.hold(); else if (!demand && was.current && tv.held) tv.resume(); was.current = demand; }, [demand]);
   const push = (p) => { focus.current.push(document.activeElement); put((a) => a.concat(p)); };
