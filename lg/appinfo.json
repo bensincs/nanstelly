@@ -7,7 +7,7 @@
   "title": "Nan's Telly",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
-  "bgColor": "#2b1426",
+  "bgColor": "#0c0a26",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true
 }

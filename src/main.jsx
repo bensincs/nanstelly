@@ -4,10 +4,11 @@ import { connect, readLogin } from './xtream.js';
 import * as device from './device.js';
 import { login as saved, onChange } from './store.js';
 import { edit, land, landFirst, onBack } from './remote.js';
-import { Browse, Detail, Home, KINDS, Search, Settings } from './screens.jsx';
+import { Browse, Detail, KINDS, Search, Settings } from './screens.jsx';
+import { Home } from './home.jsx';
 import { Player } from './player.jsx';
 import { Icon } from './bits.jsx';
-import { Nan, says } from './nan.jsx';
+import { Face, Nan, says } from './nan.jsx';
 document.documentElement.className = device.isTv ? 'tv' : 'touch';
 function Login({ done }) {
   const [v, set] = useState({ server: '', user: '', pass: '' }), [s, say] = useState({}), form = useRef(); useEffect(() => { landFirst('.f'); }, []);
@@ -40,10 +41,10 @@ function App() {
   }), []);
   if (!login) return <Login done={(l, a) => { setAccount(a); set(l); }} />;
   const open = (item) => push({ item }), play = (items, at, fresh, moved) => push({ items, at, fresh, moved }), props = { x, go, open, play, tell }, playing = stack.length && stack[stack.length - 1].items;
-  return <><main class={'base' + (stack.length ? ' away' : '')} aria-hidden={!!stack.length}><nav class="rail" data-group aria-label="Main">{TABS.map(([k, t]) => <button key={k} class="f" aria-current={tab === k} onClick={() => go(k)}><Icon n={k} /><span>{t}</span></button>)}</nav>
+  return <><main class={'base' + (stack.length ? ' away' : '')} aria-hidden={!!stack.length}><nav class="rail" data-group aria-label="Main"><p class="brand" aria-hidden="true"><Face /><span>Nan’s Telly</span></p>{TABS.map(([k, t]) => <button key={k} class="f" aria-current={tab === k} onClick={() => go(k)}><Icon n={k} /><span>{t}</span></button>)}</nav>
     {tab === 'home' ? <Home {...props} /> : KINDS[tab] ? <Browse key={tab} kind={tab} {...props} /> : tab === 'search' ? <Search {...props} /> : <Settings account={account} login={login} forget={saved.forget} />}</main>
     {stack.map((p, i) => <div key={i} class={i < stack.length - 1 ? 'away' : ''}>{p.items ? <Player x={x} {...p} /> : <Detail {...props} item={p.item} />}</div>)}
-    <Watching on={!!playing} />{toast && <div class="toast" role="status"><img src="happy.webp" alt="" />{toast}</div>}</>;
+    <Watching on={!!playing} />{toast && <div class="toast" role="status"><Face />{toast}</div>}</>;
 }
 function Watching({ on }) { useEffect(() => { document.documentElement.classList.toggle('watching', on); }, [on]); return null; }
 render(<App />, document.getElementById('app'));

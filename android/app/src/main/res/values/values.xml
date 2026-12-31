@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Nan\'s Telly</string>
-    <color name="wall">#2b1426</color>
+    <color name="wall">#0c0a26</color>
     <style name="Nan" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/wall</item>
         <item name="android:statusBarColor">@color/wall</item>
-        <item name="android:navigationBarColor">#1e0d1b</item>
+        <item name="android:navigationBarColor">#0c0a26</item>
     </style>
 </resources>

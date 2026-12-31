@@ -50,12 +50,12 @@ test/ui.sh                # walks through the app in a browser
 test/tv.sh                # installs the debug app on an Android TV emulator and uses the remote
 ```
 
-`src/` and `web/` are the whole app and are shared by every device. `android/`, `ios/` and `lg/` are thin shells that play the video and make the provider calls. `src/device.js` is the only shared file that knows which one it is in. `dev.mjs` is for development only: never put it on the internet.
+`src/` and `web/` are the whole app (`home.jsx`, `guide.jsx`, `screens.jsx` and `player.jsx` are the pages) and are shared by every device. `android/`, `ios/` and `lg/` are thin shells that play the video and make the provider calls. `src/device.js` is the only shared file that knows which one it is in. `dev.mjs` is for development only: never put it on the internet.
 
 Nan is drawn by code, in `art/`.
 
 ## Thanks
 
-[Preact](https://preactjs.com) (MIT), [AndroidX Media3](https://github.com/androidx/media) (Apache 2.0), [VLCKit](https://code.videolan.org/videolan/VLCKit) on iPhone and iPad (LGPL 2.1), and the [Lilita One](https://fonts.google.com/specimen/Lilita+One) font (OFL, see `web/lilita-OFL.txt`).
+[Preact](https://preactjs.com) (MIT), [AndroidX Media3](https://github.com/androidx/media) (Apache 2.0), [VLCKit](https://code.videolan.org/videolan/VLCKit) on iPhone and iPad (LGPL 2.1), and the [Figtree](https://fonts.google.com/specimen/Figtree) and [Lilita One](https://fonts.google.com/specimen/Lilita+One) fonts (OFL, licences in `web/`).
 
 Nan's Telly itself is [MIT](LICENSE).

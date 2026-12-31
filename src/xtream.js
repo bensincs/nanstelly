@@ -46,13 +46,15 @@ export function objectReader(each) {
 
 export function connect(login, get) {
   const q = encodeURIComponent, base = `${login.server}/player_api.php?username=${q(login.user)}&password=${q(login.pass)}`;
-  const memory = new Map();
+  const memory = new Map(), guides = new Map();
+  const known = (id) => { const g = guides.get(id); return g && Date.now() - g.at < 5 * 60e3 ? g.value.filter((p) => p.to > Date.now()) : null; };
   async function ask(params, keep = 10 * 60e3) {
-    const known = memory.get(params); if (known && Date.now() - known.at < keep) return known.value;
+    const had = memory.get(params); if (had && Date.now() - had.at < keep) return had.value;
     let r; try { r = await get(base + params); } catch (e) { throw new Trouble('network'); }
     if (r.status === 401 || r.status === 403) throw new Trouble('login');
     if (!r.ok) throw new Trouble('server');
     let value; try { value = await r.json(); } catch (e) { throw new Trouble('server'); }
+    if (!keep) return value;
     if (memory.size > 40) memory.delete(memory.keys().next().value);
     memory.set(params, { at: Date.now(), value }); return value;
   }
@@ -84,10 +86,15 @@ export function connect(login, get) {
       } else read(await r.text());
       return found.sort((a, b) => a.exact - b.exact || a.name.length - b.name.length).slice(0, limit);
     },
+    /** The guide for a channel if we already have it, without asking. */
+    known,
     async guide(id) {
-      const d = await ask(`&action=get_short_epg&stream_id=${q(id)}&limit=8`, 60e3);
-      return list(d && d.epg_listings).map((p) => ({ title: unbase64(p.title), about: unbase64(p.description), from: number(p.start_timestamp) * 1000, to: number(p.stop_timestamp) * 1000 }))
+      const had = known(id); if (had) return had;
+      const d = await ask(`&action=get_short_epg&stream_id=${q(id)}&limit=8`, 0);
+      const value = list(d && d.epg_listings).map((p) => ({ title: unbase64(p.title), about: unbase64(p.description), from: number(p.start_timestamp) * 1000, to: number(p.stop_timestamp) * 1000 }))
         .filter((p) => p.title && p.to > Date.now()).sort((a, b) => a.from - b.from);
+      if (guides.size > 600) guides.delete(guides.keys().next().value);
+      guides.set(id, { at: Date.now(), value }); return value;
     },
     async film(id) {
       const i = ((await ask(`&action=get_vod_info&vod_id=${q(id)}`)) || {}).info || {};
