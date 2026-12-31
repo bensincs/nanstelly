@@ -42,7 +42,7 @@ For an LG TV, turn on [developer mode](https://webostv.developer.lge.com/develop
 ## Working on it
 
 ```sh
-npm run dev               # http://localhost:5180/?tv with a pretend provider at localhost:5181, login nan / biscuits
+npm run dev               # http://localhost:5180/both shows TV and phone, and refreshes on every save. Pretend provider: localhost:5181, login nan / biscuits
 npm test                  # logic
 test/media.sh             # makes test clips, once
 test/ui.sh                # walks through the app in a browser
