@@ -39,7 +39,7 @@ LG switches Developer Mode off after a while, which removes the app. Open the De
 | Left, Right | Channel list, coming up | Earlier and later, then the menu |
 | Hold OK | | Details and favourites |
 | Channel buttons, numbers (LG) | Change channel | |
-| Back | TV Guide | Back to now, then up to the bar, then full screen |
+| Back | TV Guide | Back to now, then the categories, then the bar, then full screen |
 
 ## Building
 

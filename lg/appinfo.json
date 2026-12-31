@@ -1,6 +1,6 @@
 {
   "id": "io.github.bensincs.nanstelly",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "vendor": "Nan's Telly",
   "type": "web",
   "main": "index.html",

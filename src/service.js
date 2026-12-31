@@ -2,7 +2,7 @@
 import { adult, connect } from './xtream.js';
 import { get } from './device.js';
 import { book } from './listings.js';
-import { divider, key, late, loop, order, over, pretty, quality, rank, title, titled } from './names.js';
+import { blank, divider, fixture, key, late, loop, order, over, pretty, quality, rank, title, titled } from './names.js';
 import { REGIONS, allowed, plain, regionsOf, withoutRegion, zoneOf } from './regions.js';
 import { settings } from './store.js';
 export let x = null; let lists = new Map();
@@ -17,7 +17,7 @@ const FIRST = [/^new|latest|release/i, /^top|imdb|trend/i, /^(action|comedy|dram
 export async function groups(kind) {
   const s = settings.get(), chosen = s.regions || [], all = await x.categories(kind), keep = all.filter((c) => !divider(c.name) && !(s.hideAdult && adult(c.name)) && allowed(c.name, chosen, s.unlabelled)), by = new Map();
   for (const c of keep) {
-    const zone = kind === 'live' ? away(c.name) : null, off = kind === 'live' && loop(c.name), bare = pretty(withoutRegion(c.name, true)), g = kind === 'live' && !off && GENRES.find((q) => q[0].test(c.name)), name = !chosen.length ? c.name.normalize('NFKC').trim() : off ? /24\s*\/\s*7|SERIES|SHOW|STORE|DOCS/i.test(c.name) ? '24/7 shows' : 'Events' : g ? g[1] : bare, k = zone && !off && !g ? 'zone' + zone : name.toLowerCase(), had = by.get(k);
+    const zone = kind === 'live' ? away(c.name) : null, off = kind === 'live' && loop(c.name), bare = pretty(withoutRegion(c.name, true)), g = kind === 'live' && !off && GENRES.find((q) => q[0].test(c.name)), name = !chosen.length ? c.name.normalize('NFKC').trim() : off ? /PPV|EVENTS?\b|REPLAY/i.test(c.name) && !/24\s*\/\s*7/.test(c.name) ? 'PPV' : '24/7 shows' : g ? g[1] : bare, k = zone && !off && !g ? 'zone' + zone : name.toLowerCase(), had = by.get(k);
     if (had) { had.ids.push(c.id); had.raws.push(c.name); } else by.set(k, { id: k, ids: [c.id], raws: [c.name], raw: c.name, name, loop: off, extra: !!zone && !off && !g });
   }
   const place = kind === 'live' ? (g) => g.loop ? 99 : SHOWN.includes(g.name) ? SHOWN.indexOf(g.name) : 50 : (g) => { const n = FIRST.findIndex((q) => q.test(g.name)); return n < 0 ? 9 : n; };
@@ -38,31 +38,37 @@ export async function titles(kind, group) {
 // Groups that hold a country's actual channels, rather than its local stations and streaming services' loops.
 const PROPER = /[|:]\s*(ENTERTAINMENT|NEWS|MOVIES|KIDS|SPORTS?|DOCUMENTAR\w+|MUSIC)\b/i;
 /** Things worth a tab of their own, wherever the provider has put them: channels, streaming channels and live events. */
-export const TOPICS = { golf: { name: 'Golf', group: /GOLF|MASTERS PPV|PRIME(?= )|\bROKU\b|\|\s*TV\b/i, item: /\bgolf|\bPGA\b|DP WORLD TOUR|RYDER CUP|\bLIV GOLF|^(US: )?THE MASTERS -|SOLHEIM/i, empty: /^[\s:]*golf\s*\d*[\s:]*$/i } };
+export const TOPICS = { golf: { name: 'Golf', group: /GOLF|MASTERS PPV|PRIME(?= )|\bROKU\b|\|\s*TV\b/i, item: /\bgolf|\bPGA\b|DP WORLD TOUR|RYDER CUP|\bLIV GOLF|^(US: )?THE MASTERS -|SOLHEIM/i, empty: /^[\s:]*golf\s*\d*[\s:]*$/i }, dazn: { name: 'DAZN', group: /DAZN|\|\s*TV\b|\bROKU\b/i, item: /\bDAZN/i, empty: /^$/ } };
 export async function topic(id, gs) {
   const t = TOPICS[id], main = await rawChannels(gs.filter((g) => !g.loop)), extra = gs.filter((g) => g.loop).map((g) => { const at = g.raws.map((x, n) => t.group.test(x) ? n : -1).filter((n) => n >= 0); return Object.assign({}, g, { ids: at.map((n) => g.ids[n]), raws: at.map((n) => g.raws[n]) }); }).filter((g) => g.ids.length), more = extra.length ? await rawChannels(extra) : [], had = new Set(main.map((i) => i.id));
   return main.concat(more.filter((i) => !had.has(i.id))).filter((i) => t.item.test(i.name) && !t.empty.test(i.name) && !(/THE MASTERS -/i.test(i.name) && new Date().getMonth() !== 3));   // those are only ever live in April
 }
-const real = (i, off) => !divider(i.name) && i.type !== 'movie' && i.type !== 'series' && !/\bINFO\b|NO (EVENT|GAME|MATCH)/i.test(i.name) && !(off && over(i.name)) && (off || i.type !== 'created_live' && !loop(i.name) && !titled(i.name));
+const real = (i, off) => !divider(i.name) && i.type !== 'movie' && i.type !== 'series' && !/\bINFO\b|NO (EVENT|GAME|MATCH)/i.test(i.name) && !(off && (blank(i.name) || over(i.name))) && (off || i.type !== 'created_live' && !loop(i.name) && !titled(i.name));
 export async function rawChannels(gs) {
-  const todo = [].concat(...gs.map((g) => g.ids.map((id, n) => ({ id, off: g.loop, raw: g.raws[n] })))), name = todo.map((g) => g.id).join(), tag = (i, raw) => { const z = away(raw); if (z) { i.zone = z; i.proper = !loop(raw) && PROPER.test(raw) && !/\([KW][A-Z]{2,3}(-\w+)?\)|\b(ABC|CBS|NBC|FOX|CW) (?!SPORTS|NEWS)[A-Z ]*$/i.test(i.name.replace(/\b(HD|4K|RAW)\b/gi, '').trim()); } return i; }; if (lists.has(name)) return lists.get(name); const out = []; let bad = null, good = 0; const all = todo.slice();
-  if (todo.length > 80) { const from = new Map(todo.map((g) => [g.id, g])), got = (await x.pick('live', new Set(from.keys()))).filter((i) => real(i, from.get(i.cat).off) && local(i, from.get(i.cat).raw)).map((i) => tag(i, from.get(i.cat).raw)); lists.set(name, got); return got; }   // one long list is kinder than fifty short ones
+  const todo = [].concat(...gs.map((g) => g.ids.map((id, n) => ({ id, off: g.loop, raw: g.raws[n] })))), name = todo.map((g) => g.id).join(), tag = (i, raw) => { const z = away(raw); if (z) { i.zone = z; i.proper = !loop(raw) && PROPER.test(raw) && !/\([KW][A-Z]{2,3}(-\w+)?\)|\b(ABC|CBS|NBC|FOX|CW) (?!SPORTS|NEWS)[A-Z ]*$/i.test(i.name.replace(/\b(HD|4K|RAW)\b/gi, '').trim()); } return i; }; const events = gs.some((g) => g.loop), old = lists.get(name); if (old && (!events || Date.now() - old.at < 10 * 60e3)) return old.a; const keep = (a) => { lists.set(name, { a, at: Date.now() }); return a; }; /* events change through the day, channels do not */ const out = []; let bad = null, good = 0; const all = todo.slice();
+  if (todo.length > 80) { const from = new Map(todo.map((g) => [g.id, g])), got = (await x.pick('live', new Set(from.keys()))).filter((i) => real(i, from.get(i.cat).off) && local(i, from.get(i.cat).raw)).map((i) => tag(i, from.get(i.cat).raw)); return keep(got); }   // one long list is kinder than fifty short ones
   const work = async () => { while (todo.length) { const g = todo.shift(); try { const a = await x.items('live', g.id); good++; out[all.indexOf(g)] = a.filter((i) => real(i, g.off) && local(i, g.raw)).map((i) => tag(i, g.raw)); } catch (e) { bad = e; } } };
-  await Promise.all([work(), work(), work()]); if (!good && bad) throw bad; const got = [].concat(...out.filter(Boolean)); if (!bad) lists.set(name, got); return got;
+  await Promise.all([work(), work(), work()]); if (!good && bad) throw bad; const got = [].concat(...out.filter(Boolean)); return bad ? got : keep(got);
 }
 /** One row per channel: real name and logo from the guide, best version first, the others kept in reserve. Channels from another country keep to themselves, after yours. */
 export function line(items) {
   const by = new Map(), mine = settings.get().regions || [], apart = zones().map((z) => z.id), firsts = {}; firsts[''] = order(mine.filter((r) => !apart.includes(zoneOf(r)))); apart.forEach((z) => { firsts[z] = order([z]); });
   for (const i of items) {
-    const raw = i.raw || i.name, z = i.zone || '', own = key(raw) || raw, c = book.find({ key: own, zone: i.zone, epg: i.epg }), sure = c && !c.loose && c.name, bare = sure ? key(c.name, true) : own, k = (z ? z + '/' : '') + bare; let ch = by.get(k);
+    const fx = fixture(i.raw || i.name), raw = fx && fx.channel || i.raw || i.name, z = i.zone || '', own = key(raw) || raw, c = book.find({ key: own, zone: i.zone, epg: i.epg }), sure = c && !c.loose && c.name, bare = sure ? key(c.name, true) : own, k = (z ? z + '/' : '') + bare; let ch = by.get(k);
     if (!ch) by.set(k, ch = { kind: 'live', key: k, bare, zone: z, name: firsts[z] && firsts[z].names[bare] || sure || pretty(raw), icon: c && !c.loose && c.icon || i.icon, epg: i.epg, listed: !!c && !c.loose || !!firsts[z] && firsts[z].has(bare), proper: false, versions: [], at: by.size });
-    if (i.proper) ch.proper = true; if (!ch.icon) ch.icon = i.icon; if (!ch.epg) ch.epg = i.epg; ch.versions.push({ id: i.id, q: quality(raw), r: rank(raw) });
+    if (i.proper) ch.proper = true; if (!ch.icon) ch.icon = i.icon; if (!ch.epg) ch.epg = i.epg; if (fx && !(fx.at && !fx.live && fx.at + 5 * 3600e3 < Date.now())) ch.event = fx; else if (fx) ch.gone = true; ch.versions.push({ id: i.id, q: quality(raw), r: rank(raw) + (fx ? 20 : 0) });
   }
-  const place = (c) => (c.zone ? 1e5 * (1 + apart.indexOf(c.zone)) : 0) + (firsts[c.zone] && firsts[c.zone].has(c.bare) ? firsts[c.zone].get(c.bare) : (c.listed ? 1000 : 9000) + late(c.bare) * 1000), all = Array.from(by.values()).sort((a, b) => place(a) - place(b) || a.at - b.at), taken = new Set(all.filter((c) => !c.zone).map((c) => c.name.toLowerCase()));
+  for (const [k, c] of by) if (c.gone && !c.event) by.delete(k);
+  // Two countries often carry the same fixture; the first will do.
+  const on = new Set(); for (const [k, c] of by) if (c.event) { const t = c.event.title.toLowerCase(); if (on.has(t)) by.delete(k); on.add(t); }
+  const minor = (c) => /NFHS|\bFLO|FLSP|MILB|\bBTN/i.test(c.name) ? 3e5 : 0, soon = (c) => -1e6 + minor(c) + (c.event.live ? 0 : Math.max(1, c.event.at ? (c.event.at - Date.now()) / 6e4 : 6e5)), place = (c) => c.event && c.event.title ? soon(c) : (c.zone ? 1e5 * (1 + apart.indexOf(c.zone)) : 0) + (firsts[c.zone] && firsts[c.zone].has(c.bare) ? firsts[c.zone].get(c.bare) : (c.listed ? 1000 : 9000) + late(c.bare) * 1000), all = Array.from(by.values()).sort((a, b) => place(a) - place(b) || a.at - b.at), taken = new Set(all.filter((c) => !c.zone).map((c) => c.name.toLowerCase()));
   all.forEach((c, n) => { c.versions.sort((a, b) => b.r - a.r); c.id = c.versions[0].id; c.num = n + 1; if (c.zone && taken.has(c.name.toLowerCase())) c.name += ' ' + c.zone; }); return all;
 }
 const EMPTY = /^(no (information|info|data|epg|programme|program|title)|time ?shift|to be announced|tba|n\/a|ts$)/i;
 /** Listings for a channel: the public guide first, then whatever the provider has. known() never asks the network. */
-export const known = (i) => { const a = book.shows(i); if (a && a.length) return a; return x.known(i.id); };
+const EVENING = 180 * 60e3, stamp = (t) => { const d = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return (d === 0 ? '' : d === 1 ? 'Tomorrow ' : new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ') + new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+/** What an event channel shows in the guide: until it starts, when it starts. */
+const fixtures = (e) => { const now = Date.now(); if (!e.at && !e.live) return [{ title: e.title, sub: e.league, about: 'Your provider hasn’t said when this starts.', cat: 'Event', img: '', from: now - 1800e3, to: now + 4 * 3600e3 }]; const wait = e.at > now && !e.live ? [{ title: `${stamp(e.at)}  ${e.title}`, sub: e.league, about: `Starts ${stamp(e.at)}.`, cat: 'Coming up', img: '', from: now - 1800e3, to: e.at }] : []; const from = e.at || Date.now() - 1800e3; return wait.concat([{ title: e.title, sub: e.league, about: e.league, cat: 'Live event', img: '', from: e.live && from > Date.now() ? Date.now() - 6e4 : from, to: Math.max(from + EVENING, e.live ? Date.now() + 3600e3 : 0) }]); };
+export const known = (i) => { if (i.event) return fixtures(i.event); const a = book.shows(i); if (a && a.length) return a; return x.known(i.id); };
 export const guide = (i) => { const a = known(i); return a ? Promise.resolve(a) : x.guide(i.id).then((g) => g.filter((p) => !EMPTY.test(p.title))); };
 export { adult, book };
