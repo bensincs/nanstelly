@@ -107,3 +107,15 @@ The second 20 are planned from what the first 20 turn up.
 40. The pull request
 
 ## What happened, continued
+
+**21, 22, 23, 25. The channel list.** 88 radio stations have their own tab, and 25 Red Button streams moved to Sports. A channel has the same number in every tab. Hold OK to hide a channel; Settings brings it back. All 476 UK and Irish names were read by eye, and the odd ones fixed or merged.
+
+**24. Reminders.** Pick something later in the guide and choose Remind me. A card appears when it starts, while the app is open. Programmes with a reminder have a bell.
+
+**26. Text size.** Settings has Bigger text, which makes everything 15% larger.
+
+**27. The player.** The next episode is offered 30 seconds before the end. After four episodes with nobody touching the remote it asks "Still watching?", which also frees your provider's one stream. It remembers the language you choose for sound and subtitles.
+
+**31. The copy that works.** If the first copy of a channel fails and another plays, that one is tried first next time. A stream that connects but shows nothing is given up on after 20 seconds; before, it would spin for ever.
+
+**32. At a glance.** Search now opens with films on TV tonight, live sport over the next day, and what you watched recently.

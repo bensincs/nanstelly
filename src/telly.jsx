@@ -4,7 +4,7 @@ import { Bar, Clock, Icon, Logo, Notice, clock, day, onAir, useGuide, useNow, us
 import { video } from './device.js';
 import { landFirst, onBack, onKey } from './remote.js';
 import { due, loved, settings } from './store.js';
-import { tv } from './tv.js';
+import { chose, tv } from './tv.js';
 export function useTv() { const [, bump] = useState(0); useEffect(() => tv.hear(() => bump((n) => n + 1)), []); return tv; }
 /** Where the picture goes. Without one of these on screen it fills the television. */
 export function Window({ open }) {
@@ -27,7 +27,7 @@ export function Telly({ guide }) {
   }), []);
   useEffect(() => onBack(() => { const s = st.current; if (s.menu) { shut(); return true; } if (s.acts) { buttons(false); show(false); return true; } guide(); return true; }), []);
   if (!c) return <div class="telly"><div class="broken"><i class="spin" /></div></div>;
-  const track = (a, b) => { video.track(a, b); shut(); }, near = menu === 'channels' ? t.items.map((i, k) => [i, k]).slice(Math.max(0, t.n - 25), t.n + 26) : [], vs = c.versions || [], on = loved.has(c);
+  const track = (a, b) => { video.track(a, b); chose(a, t.tracks[a].find((q) => q.id === b)); shut(); }, near = menu === 'channels' ? t.items.map((i, k) => [i, k]).slice(Math.max(0, t.n - 25), t.n + 26) : [], vs = c.versions || [], on = loved.has(c);
   return <div class="telly" onClick={(e) => { if (e.target === e.currentTarget) { buttons(true); wake(8000); } }}>{t.state === 'waiting' && <i class="spin big" role="status" aria-label="Loading" />}{digits && <p class="digits">{digits}</p>}
     {t.state === 'broken' && <div class="broken"><p class="kick">{c.num} {c.name}</p><Notice kind="play" again={() => t.start()} /><p class="kick">Up and down still change channel</p></div>}
     {up && t.state !== 'broken' && <><Clock /><div class="osd live"><div class="what"><span class="num">{c.num}</span><Logo item={c} /><div><p class="kick">{c.name}</p><h1>{p ? p.title : c.name}</h1>{acts && p && p.about && <p class="plot">{p.about}</p>}</div>{later[0] && <p class="next"><small>Next, {clock(later[0].from)}</small><b>{later[0].title}</b></p>}</div>

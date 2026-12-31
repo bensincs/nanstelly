@@ -86,3 +86,4 @@ h1{font-size:2.3rem;font-weight:500;line-height:1.12;letter-spacing:-.015em}h2{f
 .alike{position:relative;z-index:2;margin-top:1.6rem}.alike .card{width:7.6rem}
 .layer.remind{background:none;display:flex;align-items:flex-end;justify-content:flex-start;padding:0 0 2.6rem var(--edge)}.remind .card-sheet{width:30rem;padding:1.4rem 1.6rem 1.5rem;box-shadow:0 1rem 3rem rgba(0,0,0,.6)}.remind h1{font-size:1.6rem}.remind .where{display:flex;align-items:center;color:var(--soft)}.remind .where .logo{margin-right:.7rem}.remind .acts{margin-top:1rem}.prog>svg{flex:none;width:.95rem;margin-right:.4rem;color:var(--hot)}.prog:focus>svg{color:inherit}
 .big .info>div{width:46rem}
+.soon{position:absolute;right:var(--edge);bottom:2.6rem;width:22rem;padding:1.2rem 1.4rem 1.3rem;border-radius:.4rem;background:rgba(7,14,38,.92)}.soon h2{font-size:1.2rem;font-weight:500;margin:.2rem 0 .9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
