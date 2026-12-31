@@ -91,6 +91,14 @@ const allDay = (i) => { const d = new Date().setHours(0, 0, 0, 0); return { titl
 export const known = (i) => { if (i.event) return fixtures(i.event); const a = book.shows(i); if (a && a.length) return a; if (i.show) return [allDay(i)]; const l = i.call && stationKnown(i.call); return l && l.length ? l : x.known(i.id); };
 /** Channels found by searching, tidied the way the guide's are. */
 export const tidied = (found, gs) => { const from = new Map(); gs.forEach((g) => g.ids.forEach((id, n) => from.set(id, [g, g.raws[n]]))); return found.filter((i) => { const q = from.get(i.cat); return q && real(i, q[0].loop) && local(i, q[1]) && !/^\W*(?:[\w+ ]+\W+)?(live football|ppv event|event|ppv)\W*\d+\W*$/i.test(i.name); }).map((i) => tag(i, from.get(i.cat)[1])); };
+/** Worth a look without searching: films on your channels this evening, and live sport over the next day. */
+export function highlights(items) {
+  const now = Date.now(), late = new Date(now + 6 * 3600e3).setHours(1, 0, 0, 0) + (new Date(now).getHours() >= 1 && new Date(now + 6 * 3600e3).getDate() === new Date(now).getDate() ? 864e5 : 0), films = [], sport = [], seen = new Set();
+  for (const i of items) { if (i.show || i.radio || i.event || i.zone || /\+1$/.test(i.name)) continue; const shows = book.shows(i); if (!shows) continue; for (const p of shows) {
+    const film = /\b(movie|film)/i.test(p.cat) && p.to - p.from > 70 * 60e3 && p.from > now - 15 * 60e3 && p.from < late && new Date(p.from).getHours() >= 17, live = /^(live|new live)\b/i.test(p.title) && /sport/i.test(p.cat + i.name) && !/news|desk/i.test(p.title) && p.from < now + 24 * 3600e3; if (!film && !live) continue;
+    const k = p.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').slice(0, 18); if (seen.has(k)) continue; seen.add(k); (film ? films : sport).push({ item: i, p }); } }
+  const soonest = (a, b) => a.p.from - b.p.from; return { films: films.sort(soonest).slice(0, 24), sport: sport.sort(soonest).slice(0, 24) };
+}
 /** Programmes on these channels, now or in the next two days, with these words in the title. Each one once per channel, whatever is soonest first. */
 export function programmes(items, words, limit = 30) {
   const terms = words.toLowerCase().split(/\s+/).filter(Boolean), out = [], now = Date.now(), seen = new Set();

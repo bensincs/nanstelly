@@ -11,7 +11,7 @@ import { Telly } from './telly.jsx';
 import { Countries, Detail, Login, Reminder, Search, Settings, Sheet } from './screens.jsx';
 import { Player } from './player.jsx';
 import { Clock } from './ui.jsx';
-const fit = () => { document.documentElement.style.fontSize = Math.min(innerWidth, innerHeight * 16 / 9) * .0125 + 'px'; }; fit(); addEventListener('resize', fit);
+const fit = () => { document.documentElement.style.fontSize = Math.min(innerWidth, innerHeight * 16 / 9) * .0125 * (settings.get().big ? 1.15 : 1) + 'px'; document.documentElement.classList.toggle('big', !!settings.get().big); }; fit(); addEventListener('resize', fit); onChange(() => { const was = document.documentElement.style.fontSize; fit(); if (was !== document.documentElement.style.fontSize) dispatchEvent(new Event('resize')); });
 const TABS = [['guide', 'Live TV'], ['film', 'Movies'], ['series', 'Series'], ['search', 'Search'], ['settings', 'Settings']];
 start(saved.get()); { const last = recent.all()[0]; if (saved.get() && last) tv.tune([last], 0); }   // like any telly: on, and where you left it
 function App() {

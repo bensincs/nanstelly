@@ -15,7 +15,7 @@ export function Channel({ item, open, more, onFocus }) {
 /** A programme found by searching, on now or later. */
 export function Programme({ item, p, open, more }) {
   const t = useNow(), live = p.from <= t && p.to > t, r = useHold(more);
-  return <button class="f card wide air" ref={r} onClick={open} aria-label={`${p.title}, ${item.name}`}><span class="art">{p.img ? <><Picture src={p.img} plain /><i class="shade" /></> : null}<Logo item={item} />{live && <Bar from={p.from} to={p.to} at={t} />}</span><b>{p.title}</b><small>{item.name}, {live ? 'on now' : `${day(p.from) === 'Today' ? '' : day(p.from).slice(0, 3) + ' '}${clock(p.from)}`}</small></button>;
+  return <button class="f card wide air" ref={r} onClick={open} aria-label={`${p.title}, ${item.name}`}><span class="art">{p.img ? <><Picture src={p.img} plain /><i class="shade" /></> : null}<Logo item={item} />{live && <Bar from={p.from} to={p.to} at={t} />}</span><b>{p.title}</b><small>{item.name}, {live ? 'on now' : `${day(p.from) === 'Today' ? '' : (day(p.from) === 'Tomorrow' ? 'tomorrow' : day(p.from)) + ' '}${clock(p.from)}`}</small></button>;
 }
 export const Shelf = ({ title, children, wide, n }) => <section class={'shelf' + (wide ? ' low' : '')} data-shelf={n}><h2>{title}</h2><div class="strip" data-group>{children}</div></section>;
 const Ghosts = ({ wide }) => [0, 1, 2, 3, 4, 5, 6, 7].map((n) => <div key={n} class={'card ghost' + (wide ? ' wide' : '')}><span class="art" /></div>);

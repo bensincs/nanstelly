@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Icon, Logo, Notice, Picture, Spinner, clock, day, minutes, says, useBook, useLoad, useStore } from './ui.jsx';
 import { Alike, Card, Channel, Facts, Programme, Shelf, Wash, facts } from './browse.jsx';
-import { book, census, groups, line, programmes, tidied, x } from './service.js';
+import { book, census, groups, highlights, line, programmes, tidied, x } from './service.js';
 import { connect, readLogin } from './xtream.js';
 import { REGIONS } from './regions.js';
 import { title } from './names.js';
-import { due, hidden, login as saved, loved, seen, settings } from './store.js';
+import { due, hidden, login as saved, loved, recent, seen, settings } from './store.js';
 import { edit, land, landFirst, move, onKey } from './remote.js';
 import { verdict, whereabouts } from './place.js';
 import { get, hideKeyboard } from './device.js';
@@ -30,9 +30,9 @@ export function Search({ open, watch, more, ch }) {
       set({ out, trouble: bad === 3 ? why || 'server' : null });
     }, 600); return () => clearTimeout(t);
   }, [q]);
-  const tv = useMemo(() => r.out && r.out.live ? line(r.out.live).slice(0, 24) : [], [r.out, v]), mine = ch && !/^(topic|24|loved|streaming|ppv)/.test(ch.now || '') && ch.items || [], shows = useMemo(() => r.out ? programmes(mine, q) : [], [r.out, v]), any = r.out && (tv.length || shows.length || (r.out.film || []).length || (r.out.series || []).length);
+  const tv = useMemo(() => r.out && r.out.live ? line(r.out.live).slice(0, 24) : [], [r.out, v]), mine = ch && !/^(topic|24|loved|streaming|ppv)/.test(ch.now || '') && ch.items || [], shows = useMemo(() => r.out ? programmes(mine, q) : [], [r.out, v]), ideas = useMemo(() => mine.length ? highlights(mine) : { films: [], sport: [] }, [mine.length, v]), lately = r.out || r.busy ? [] : recent.all().filter((i) => i.kind === 'live').slice(0, 10), show = ({ item: i, p }) => { const go = () => watch(mine, mine.indexOf(i)); return <Programme key={i.key + p.from} item={i} p={p} open={() => p.from <= Date.now() ? go() : more(i, p, go)} more={() => more(i, p, go)} />; }, any = r.out && (tv.length || shows.length || (r.out.film || []).length || (r.out.series || []).length);
   return <div class="page searching"><label class="field"><Icon n="search" /><input ref={input} class="f find" enterkeyhint="search" autocomplete="off" readOnly placeholder="Channels, programmes, films and series" aria-label="Search" value={q} onInput={(e) => type(e.target.value)} /></label>
-    <div class="rows">{tv.length > 0 && <Shelf title="Channels" wide>{tv.map((i, n) => <Channel key={i.key} item={i} open={() => watch(tv, n)} more={(p) => more(i, p, () => watch(tv, n))} />)}</Shelf>}{shows.length > 0 && <Shelf title="On TV" wide>{shows.map(({ item: i, p }) => <Programme key={i.key + p.from} item={i} p={p} open={() => p.from <= Date.now() ? watch(mine, mine.indexOf(i)) : more(i, p, () => watch(mine, mine.indexOf(i)))} more={() => more(i, p, () => watch(mine, mine.indexOf(i)))} />)}</Shelf>}{[['film', 'Movies'], ['series', 'Series']].map(([k, t]) => r.out && r.out[k] && r.out[k].length > 0 && <Shelf key={k} title={t}>{r.out[k].map((i) => <Card key={i.id} item={i} open={() => open(i)} more={() => more(i)} />)}</Shelf>)}
+    <div class="rows">{tv.length > 0 && <Shelf title="Channels" wide>{tv.map((i, n) => <Channel key={i.key} item={i} open={() => watch(tv, n)} more={(p) => more(i, p, () => watch(tv, n))} />)}</Shelf>}{shows.length > 0 && <Shelf title="On TV" wide>{shows.map(show)}</Shelf>}{!r.out && !r.busy && <>{ideas.films.length > 0 && <Shelf title="Films on TV tonight" wide>{ideas.films.map(show)}</Shelf>}{ideas.sport.length > 0 && <Shelf title="Live sport" wide>{ideas.sport.map(show)}</Shelf>}{lately.length > 0 && <Shelf title="Recently watched" wide>{lately.map((i) => <Channel key={i.key || i.id} item={i} open={() => { const n = mine.findIndex((q) => q.key === i.key); watch(n < 0 ? [i] : mine, Math.max(0, n)); }} more={(p) => more(i, p)} />)}</Shelf>}</>}{[['film', 'Movies'], ['series', 'Series']].map(([k, t]) => r.out && r.out[k] && r.out[k].length > 0 && <Shelf key={k} title={t}>{r.out[k].map((i) => <Card key={i.id} item={i} open={() => open(i)} more={() => more(i)} />)}</Shelf>)}
       {r.trouble ? <Notice kind={r.trouble} /> : r.busy ? <Spinner>Searching</Spinner> : r.out && !any ? <Notice kind="nothing" /> : null}</div></div>;
 }
 const Switch = ({ on, name, about, set, id }) => <button class="f opt" role="switch" aria-checked={on} data-id={id} onClick={set}><span><b>{name}</b>{about && <small>{about}</small>}</span><i class={'sw' + (on ? ' on' : '')} /></button>;
@@ -63,6 +63,7 @@ export function Settings({ account, login, countries, ch }) {
   return <div class="page settings"><div class="sections" data-group data-keep>{Object.keys(parts).map((k) => <button key={k} class="f" aria-current={at === k} onFocus={() => go(k)} onClick={() => move('right')}>{parts[k]}</button>)}</div>
     <div data-group class="long pane" key={at}>{at === 'see' ? <><h2>Countries</h2><button class="f opt" onClick={countries}><span><b>Countries</b><small>{chosen.length ? chosen.map((r) => r.name).join(', ') : 'Every country'}</small></span><Icon n="right" /></button>
       {chosen.length > 0 && <Switch on={s.unlabelled} name="Show groups with no country" about="Some groups don’t say where they’re from, such as “Sports” or “Netflix”." set={() => settings.set({ unlabelled: !s.unlabelled })} />}
+      <h2>Reading</h2><Switch on={!!s.big} name="Bigger text" about="Makes everything larger, with a little less on the screen at once." set={() => settings.set({ big: !s.big })} />
       <h2>Adult content</h2><Switch on={s.hideAdult} name="Hide adult groups" about="Hides groups with words like “adult”, “XXX” or “18+” in their name. It isn’t a lock, and can miss badly named ones." set={() => settings.set({ hideAdult: !s.hideAdult })} />
       {hidden.all().length > 0 && <><h2>Hidden channels</h2>{hidden.all().map((c) => <button key={c.key} class="f opt" onClick={() => { hidden.toggle(c); setTimeout(() => landFirst('.pane .f'), 30); }}><b>{c.name}</b><small>Show again</small></button>)}</>}</>
     : at === 'guide' ? <><h2>Listings</h2><button class="f opt" onClick={() => book.open(s.regions || [], true)}><span><b>Update listings now</b><small>{listing}</small></span>{book.state === 'loading' && <i class="spin" />}</button>
