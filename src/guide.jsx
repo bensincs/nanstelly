@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { Bar, Icon, Logo, Long, Notice, Spinner, clock, day, onAir, useBook, useGuide, useHold, useLoad, useNow, useStore } from './ui.jsx';
 import { book, groups, line, rawChannels, topic, TOPICS, zones } from './service.js';
 import { loved, settings } from './store.js';
-import { land, landFirst, onBack } from './remote.js';
+import { land, landFirst, onBack, onKey } from './remote.js';
 import { Window, useTv } from './telly.jsx';
 const HALF = 30 * 60e3, SPAN = 4 * HALF, MAX = 46 * 2 * HALF, half = (t) => Math.floor(t / HALF) * HALF;
 /** Programmes for this stretch of time, with the gaps filled so every channel can be landed on. */
@@ -23,10 +23,16 @@ function Info({ first, tell, of }) {
   return <header class="info"><div><h1>{p ? p.title : i.name}</h1><p class="facts"><span>{i.num} {i.name}</span>{p ? <><span>{p.always ? 'On all day' : `${live ? 'On now' : day(p.from)}, ${clock(p.from)} – ${clock(p.to)}`}</span>{p.cat && !p.always && <span>{p.cat}</span>}</> : at && !at.p.wait ? <span>No listing for this time</span> : null}</p>{live && !p.always && <Bar from={p.from} to={p.to} at={t} />}<p class="plot">{p && (p.sub ? p.sub + '. ' : '') + p.about}</p></div></header>;
 }
 function Grid({ items, group, watch, more, watched, playing }) {
-  const t = useNow(), base = half(t), [off, shift] = useState(0), from = base + off, look = useRef(() => {}), box = useRef(), go = useRef(), st = useRef(); st.current = { off, base, from }; useStore();
+  const t = useNow(), base = half(t), [off, shift] = useState(0), from = base + off, look = useRef(() => {}), box = useRef(), go = useRef(), st = useRef(); st.current = { off, base, from, count: items.length }; useStore();
   useEffect(() => { const e = box.current, f = (x) => { const d = x.detail, c = st.current, to = d.dir === 'right' ? d.to + 1 : d.from - 1, want = Math.max(0, Math.min(MAX, half(to) - c.base - (d.dir === 'right' ? HALF : SPAN - HALF * 2))); if (d.dir === 'left' && c.off === 0 || want === c.off) return; go.current = { n: d.n, to: Math.max(to, c.base + 1) }; shift(want); }; e.addEventListener('page', f); return () => e.removeEventListener('page', f); }, []);
   useLayoutEffect(() => { const w = go.current; go.current = null; if (!w) return; const all = Array.from(box.current.querySelectorAll(`[data-line="${w.n}"] .f`)); land(all.find((e) => +e.dataset.from <= w.to && +e.dataset.to > w.to) || all[0]); }, [off]);
   useEffect(() => onBack(() => { if (!box.current.contains(document.activeElement) || document.querySelector('.layer') || !st.current.off) return false; const l = document.activeElement.closest('[data-line]'); go.current = { n: l ? +l.dataset.line : 0, to: Date.now() }; shift(0); return true; }), []);
+  // Fast-forward and rewind go a day at a time, channel up and down go a page, and play comes back to now.
+  useEffect(() => onKey((k) => {
+    const e = document.activeElement, l = e && box.current.contains(e) && e.closest('[data-line]'), c = st.current; if (!l || document.querySelector('.layer') || !/^(ff|rw|ch\+|ch-|playpause)$/.test(k)) return false; const n = +l.dataset.line;
+    if (/^ch/.test(k)) { const v = box.current.querySelector('.long'), to = Math.max(0, Math.min(c.count - 1, n + (k === 'ch+' ? -8 : 8))), h = l.parentElement.offsetHeight; v.scrollTop = Math.max(0, to * h - v.clientHeight / 3); v.dispatchEvent(new Event('scroll')); setTimeout(() => { const q = box.current.querySelector(`[data-line="${to}"]`); if (q) land(q.querySelector('.now') || q.querySelector('.f')); }, 40); return true; }
+    const want = k === 'playpause' ? 0 : Math.max(0, Math.min(MAX, c.off + (k === 'ff' ? 48 : -48) * HALF)); if (want === c.off) return true; go.current = { n, to: want ? Math.max(c.base + want + 6e4, (k === 'ff' ? c.from + 48 * HALF : c.from - 48 * HALF) + 6e4) : Date.now() }; shift(want); return true;
+  }), []);
   useEffect(() => { shift(0); }, [group]);
   const line0 = (t - from) / SPAN * 100;
   return <div class="grid" ref={box}><Info first={items[Math.max(0, watched || 0)] || items[0]} tell={look} of={group} />

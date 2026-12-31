@@ -5,10 +5,12 @@ import { x } from './service.js';
 const heard = new Set(); let timer = 0, calm = 0, turn = 0, keep = 0;
 const same = (a, b) => a && b && (a.key || a.id) === (b.key || b.id);
 export const tv = {
-  items: [], n: -1, item: null, version: null, state: 'off', tracks: { audio: [], subs: [] }, held: false,
+  items: [], n: -1, prev: null, settled: false, item: null, version: null, state: 'off', tracks: { audio: [], subs: [] }, held: false,
   hear(f) { heard.add(f); return () => heard.delete(f); }, tell() { heard.forEach((f) => f()); },
   /** Go to a channel in a list. Up and down then move through that list. */
-  tune(items, n, soon = 0) { this.items = items; this.n = n; const c = items[n]; if (!c) return; if (same(c, this.item) && !this.version && ['playing', 'waiting'].includes(this.state) && !this.held) { this.item = c; this.tell(); return; } this.item = c; this.version = null; this.start(soon); },
+  tune(items, n, soon = 0) { const c = items[n]; if (!c) return; const before = this.items; if (same(c, this.item) && !this.version && ['playing', 'waiting'].includes(this.state) && !this.held) { this.items = items; this.n = n; this.item = c; this.tell(); return; } if (this.settled && this.item && !same(c, this.item)) this.prev = { items: before, item: this.item }; this.items = items; this.n = n; this.settled = false; this.item = c; this.version = null; this.start(soon); },
+  /** Back to the channel before this one, and back again. Channels only flicked past do not count. */
+  last() { const p = this.prev; if (!p) return false; const l = this.items.some((i) => same(i, p.item)) ? this.items : p.items, n = l.findIndex((i) => same(i, p.item)); this.settled = true; this.tune(n < 0 ? [p.item] : l, Math.max(0, n)); return true; },
   /** Next or previous channel. Flicking past a channel never opens it. */
   zap(by) { const l = this.items.length; if (l) this.tune(this.items, ((this.n < 0 ? 0 : this.n + by) % l + l) % l, 320); },
   /** The list was reloaded or renamed: stay on this channel, wherever it is now. */
@@ -22,7 +24,7 @@ export const tv = {
     const trouble = () => { clearTimeout(timer); clearTimeout(calm); k++; tries++; if (tries >= Math.max(6, urls.length)) { video.close(); this.state = 'broken'; this.tell(); return; } this.state = 'waiting'; this.tell(); timer = setTimeout(open, tries < 2 ? 200 : Math.min(5000, 500 * tries)); };
     timer = setTimeout(() => { if (me !== turn) return; video.listen((e) => {
       if (me !== turn) return;
-      if (e.type === 'state') { this.state = e.state; if (e.state === 'playing') { clearTimeout(calm); calm = setTimeout(() => { tries = 0; }, 20e3); clearTimeout(keep); keep = setTimeout(() => { if (me === turn) recent.add(c); }, 3000); } if (e.state === 'paused') video.play(); this.tell(); }
+      if (e.type === 'state') { this.state = e.state; if (e.state === 'playing') { clearTimeout(calm); calm = setTimeout(() => { tries = 0; }, 20e3); clearTimeout(keep); keep = setTimeout(() => { if (me === turn) { this.settled = true; recent.add(c); } }, 3000); } if (e.state === 'paused') video.play(); this.tell(); }
       else if (e.type === 'tracks') { this.tracks = { audio: e.audio || [], subs: e.subs || [] }; this.tell(); } else if (e.type === 'error' || e.type === 'ended') trouble();
     }); open(); }, wait);
   },

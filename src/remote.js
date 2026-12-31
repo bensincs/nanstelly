@@ -63,7 +63,7 @@ let near = 1; if (g && g !== group) { const q = g.getBoundingClientRect(); if (s
 }
 const DIRS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 // LG sends some buttons as numbers only.
-const LG_KEYS = lg ? { 19: 'MediaPause', 415: 'MediaPlay', 10252: 'MediaPlayPause', 412: 'ArrowLeft', 417: 'ArrowRight', 33: 'PageUp', 34: 'PageDown' } : {};
+const LG_KEYS = lg ? { 19: 'MediaPause', 415: 'MediaPlay', 10252: 'MediaPlayPause', 412: 'MediaRewind', 417: 'MediaFastForward', 33: 'PageUp', 34: 'PageDown' } : {};
 let held = false, down = null;
 export function press(k) { for (let i = keys.length - 1; i >= 0; i--) if (keys[i](k)) return true; return false; }
 const typing = (e) => e && e.tagName === 'INPUT' && !e.readOnly;
@@ -79,12 +79,14 @@ document.addEventListener('keydown', (e) => {
   }
   if (DIRS[k]) { e.preventDefault(); if (!press(DIRS[k])) move(DIRS[k]); return; }
   if (k === 'MediaPlayPause' || k === 'MediaPlay' || k === 'MediaPause' || k === ' ') { if (press('playpause')) e.preventDefault(); }
+  else if (k === 'MediaFastForward') wind('ff'); else if (k === 'MediaRewind') wind('rw');
   else if (/^\d$/.test(k)) press(k);
   else if (k === 'PageUp' || k === 'ChannelUp') press('ch+'); else if (k === 'PageDown' || k === 'ChannelDown') press('ch-');
 });
 document.addEventListener('keyup', (e) => { if (e.key === 'Enter' && down) { const el = down; down = null; if (!held && el === document.activeElement) el.click(); } });
 // The shell sends keys the page never sees. "back" answers whether there was anywhere to go.
-window.nanKey = (k) => k === 'back' ? goBack() : k === 'menu' ? (document.activeElement && document.activeElement.dispatchEvent(new CustomEvent('hold', { bubbles: true })), true) : press(k);
+const wind = (k) => press(k) || press(k === 'ff' ? 'right' : 'left');   // films wind with the same keys as left and right
+window.nanKey = (k) => k === 'ff' || k === 'rw' ? wind(k) : k === 'back' ? goBack() : k === 'menu' ? (document.activeElement && document.activeElement.dispatchEvent(new CustomEvent('hold', { bubbles: true })), true) : press(k);
 // LG's Magic Remote is a pointer: whatever it is over is highlighted, and the wheel goes up and down.
 if (lg) {
   let last = 0;

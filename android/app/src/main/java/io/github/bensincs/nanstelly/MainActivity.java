@@ -58,8 +58,8 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_BACK: k = "back"; break;
             case KeyEvent.KEYCODE_MENU: k = "menu"; break;
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: k = "playpause"; break;
-            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: k = "right"; break;
-            case KeyEvent.KEYCODE_MEDIA_REWIND: k = "left"; break;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: k = "ff"; break;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: k = "rw"; break;
             case KeyEvent.KEYCODE_CHANNEL_UP: k = "ch+"; break;
             case KeyEvent.KEYCODE_CHANNEL_DOWN: k = "ch-"; break;
             default: return super.dispatchKeyEvent(e);
