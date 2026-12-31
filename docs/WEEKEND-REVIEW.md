@@ -68,3 +68,11 @@ The second 20 are planned from what the first 20 turn up.
 **10. Speed and memory.** 44 MB with the UK, Irish and US guides, 86 MB with every streaming guide too. Names and time zones are worked out once instead of on every redraw: opening PPV (2,700 events) at a sixth of the speed of this computer went from 0.8 to 0.5 seconds, and scrolling stays smooth.
 
 **8, again: a guide with the wrong times.** EPG.PW, used to fill gaps since version 0.5, turned out to be 8 or 16 hours out for most of its channels, in every country checked: right for 55 of 712 UK channels, where the Freeview guide was right for all 154. It is gone. That costs six channels, nearly all closed ones. (Its separate one-channel-at-a-time service, used for US local stations, was right 24 times out of 24.) The app now also checks every secondary guide against the main one before believing it, and drops it if they disagree.
+
+**13. Moving through the guide.** Fast-forward and rewind go a day at a time, channel up and down go a page, play/pause comes back to now. While watching, rewind goes to the last channel and back again; it is also a button in the options.
+
+**14. Easier to read.** Dark logos sit on light plates, worked out from each logo's colours. Changing tab shows what is on straight away. The tabs had grown to 28: now 14, with a second row for Sports, United States and 24/7.
+
+**15 and 17. Sport.** Football, F1 and motorsport (with the driver cameras), Boxing and UFC, Rugby, GAA, Golf, DAZN, Racing, Cricket and Tennis. The same match listed twice is one row, with the second as a backup stream. Your own countries' events come first at any given hour. Matches still listed from last season are hidden, and upcoming ones say when they start instead of "On now".
+
+**16. Search finds programmes.** "Harry Potter" shows which channels it is on, now and over the next two days, as well as films and series.

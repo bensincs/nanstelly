@@ -28,7 +28,7 @@ function App() {
   const pop = () => { const film = st.current.stack.slice(-1)[0], top = st.current.stack.length === 1; put((a) => a.slice(0, -1)); if (film && film.items && ['tv', 'guide'].includes(st.current.tab)) tv.resume(); const e = focus.current.pop(); setTimeout(() => { if (e && e.isConnected && e !== document.body) land(e); else if (!top || st.current.tab !== 'tv') landFirst(top ? '.page .f' : '.f'); }, 40); };
   useEffect(() => onBack(() => {
     const c = st.current; if (window.playerBack && window.playerBack()) return true; if (c.stack.length) { pop(); return true; } if (!c.login) { device.leave(); return false; }
-    const menu = document.querySelector('.menu-bar [aria-current=true]'); const here = document.activeElement, tabs = here && here.closest('.grid,.wall') && document.querySelector('.page .pills [aria-current=true]'); if (tabs) { land(tabs); return true; }   // the list, then its categories, then the bar
+    const menu = document.querySelector('.menu-bar [aria-current=true]'); const here = document.activeElement, tabs = here && here.closest('.grid,.wall') && Array.from(document.querySelectorAll('.page .pills [aria-current=true]')).pop(); if (tabs) { land(tabs); return true; }   // the list, then its categories, then the bar
     if (menu && !menu.parentElement.contains(here)) { land(menu); return true; } go('tv'); return true;
   }, true), []);
   useEffect(() => { if (login && where === null) put((a) => a.some((p) => p.countries) ? a : a.concat({ countries: true })); }, [login, where]);
