@@ -1,6 +1,6 @@
 // Films and Series: one big picture for what is highlighted, rows sliding underneath.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Bar, Icon, Logo, Long, Notice, Picture, Spinner, clock, minutes, onAir, useBook, useGuide, useHold, useLoad, useNow, useStore } from './ui.jsx';
+import { Bar, Icon, Logo, Long, Notice, Picture, Spinner, clock, day, minutes, onAir, useBook, useGuide, useHold, useLoad, useNow, useStore } from './ui.jsx';
 import { groups, titles, x } from './service.js';
 import { loved, seen, settings } from './store.js';
 import { landFirst } from './remote.js';
@@ -11,6 +11,11 @@ export function Card({ item, wide, open, more, onFocus, bar, sub }) { const r = 
 export function Channel({ item, open, more, onFocus }) {
   const p = onAir(useGuide(item)), t = useNow(), r = useHold(() => more(p));
   return <button class="f card wide air" ref={r} onClick={open} onFocus={onFocus} aria-label={`${item.name}${p ? ', ' + p.title : ''}`}><span class="art">{p && p.img ? <><Picture src={p.img} plain /><i class="shade" /></> : null}<Logo item={item} />{p && <Bar from={p.from} to={p.to} at={t} />}</span><b>{p ? p.title : item.name}</b><small>{p ? item.name : 'Live'}</small></button>;
+}
+/** A programme found by searching, on now or later. */
+export function Programme({ item, p, open, more }) {
+  const t = useNow(), live = p.from <= t && p.to > t, r = useHold(more);
+  return <button class="f card wide air" ref={r} onClick={open} aria-label={`${p.title}, ${item.name}`}><span class="art">{p.img ? <><Picture src={p.img} plain /><i class="shade" /></> : null}<Logo item={item} />{live && <Bar from={p.from} to={p.to} at={t} />}</span><b>{p.title}</b><small>{item.name}, {live ? 'on now' : `${day(p.from) === 'Today' ? '' : day(p.from).slice(0, 3) + ' '}${clock(p.from)}`}</small></button>;
 }
 export const Shelf = ({ title, children, wide, n }) => <section class={'shelf' + (wide ? ' low' : '')} data-shelf={n}><h2>{title}</h2><div class="strip" data-group>{children}</div></section>;
 const Ghosts = ({ wide }) => [0, 1, 2, 3, 4, 5, 6, 7].map((n) => <div key={n} class={'card ghost' + (wide ? ' wide' : '')}><span class="art" /></div>);

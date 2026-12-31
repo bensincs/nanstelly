@@ -1,8 +1,8 @@
 // One film or series, search, countries, settings, sign in, and the little menu that holding OK brings up.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Icon, Notice, Picture, Spinner, clock, day, minutes, says, useBook, useLoad, useStore } from './ui.jsx';
-import { Card, Channel, Facts, Shelf, facts } from './browse.jsx';
-import { book, census, groups, line, x } from './service.js';
+import { Card, Channel, Facts, Programme, Shelf, facts } from './browse.jsx';
+import { book, census, groups, line, programmes, tidied, x } from './service.js';
 import { connect, readLogin } from './xtream.js';
 import { REGIONS } from './regions.js';
 import { title } from './names.js';
@@ -19,20 +19,20 @@ export function Detail({ item, play }) {
     {item.kind === 'series' && (s.trouble ? <Notice kind={s.trouble} again={s.again} /> : !s.data ? <Spinner>Loading episodes</Spinner> : !queue.length ? <Notice kind="empty" /> : <div class="episodes">{d.seasons.length > 1 && <div class="pills strip" data-group data-keep>{d.seasons.map((q, i) => <button key={q.n} class="f pill" aria-current={i === season} onClick={() => pick(i)}>Series {q.n}</button>)}</div>}
       <div class="strip eps" data-group key={season}>{se.episodes.map((e) => { const g = seen.get(e), i = queue.findIndex((o) => o.id === e.id); return <button key={e.id} class="f card wide ep" onClick={() => play(queue, i)}><span class="art"><Picture src={queue[i].icon} name={'' + e.n} />{g && <i class="bar"><i style={{ width: g.t / g.d * 100 + '%' }} /></i>}</span><b>{e.n}. {e.name.replace(/^.*?S\d+\s*E\d+\s*[-–:]?\s*/i, '') || `Episode ${e.n}`}</b><small>{e.length > 0 && minutes(e.length)}</small>{e.plot && <p>{e.plot}</p>}</button>; })}</div></div>)}</div>;
 }
-export function Search({ open, watch, more }) {
+export function Search({ open, watch, more, ch }) {
   const [q, type] = useState(''), [r, set] = useState({}), turn = useRef(0), input = useRef(), v = useBook(); useStore();
   useEffect(() => { landFirst('.find'); const e = input.current, d = () => { hideKeyboard(); setTimeout(() => landFirst('.rows .f'), 50); }; e.addEventListener('done', d); return () => e.removeEventListener('done', d); }, []);
   useEffect(() => {
     const me = ++turn.current, stale = () => me !== turn.current; if (q.trim().length < 2) { set({}); return undefined; }
     const t = setTimeout(async () => {
       set({ busy: true }); let out = {}, bad = 0, why;
-      for (const k of ['live', 'film', 'series']) try { const [cs, mine] = await Promise.all([x.categories(k), groups(k)]), keep = new Set([].concat(...mine.map((g) => g.ids))), skip = new Set(cs.filter((c) => !keep.has(c.id)).map((c) => c.id)), found = await x.search(k, q, skip, 60, stale); if (stale()) return; out = Object.assign({}, out, { [k]: k === 'live' ? found : found.map((i) => Object.assign(i, title(i.name))) }); set({ busy: k !== 'series', out }); } catch (e) { if (stale()) return; bad++; why = e.kind; }
+      for (const k of ['live', 'film', 'series']) try { const [cs, mine] = await Promise.all([x.categories(k), groups(k)]), keep = new Set([].concat(...mine.map((g) => g.ids))), skip = new Set(cs.filter((c) => !keep.has(c.id)).map((c) => c.id)), found = await x.search(k, q, skip, 60, stale); if (stale()) return; out = Object.assign({}, out, { [k]: k === 'live' ? tidied(found, mine) : found.map((i) => Object.assign(i, title(i.name))) }); set({ busy: k !== 'series', out }); } catch (e) { if (stale()) return; bad++; why = e.kind; }
       set({ out, trouble: bad === 3 ? why || 'server' : null });
     }, 600); return () => clearTimeout(t);
   }, [q]);
-  const tv = useMemo(() => r.out && r.out.live ? line(r.out.live).slice(0, 24) : [], [r.out, v]), any = r.out && (tv.length || (r.out.film || []).length || (r.out.series || []).length);
-  return <div class="page searching"><label class="field"><Icon n="search" /><input ref={input} class="f find" enterkeyhint="search" autocomplete="off" readOnly placeholder="Channels, films and series" aria-label="Search" value={q} onInput={(e) => type(e.target.value)} /></label>
-    <div class="rows">{tv.length > 0 && <Shelf title="Channels" wide>{tv.map((i, n) => <Channel key={i.key} item={i} open={() => watch(tv, n)} more={(p) => more(i, p, () => watch(tv, n))} />)}</Shelf>}{[['film', 'Movies'], ['series', 'Series']].map(([k, t]) => r.out && r.out[k] && r.out[k].length > 0 && <Shelf key={k} title={t}>{r.out[k].map((i) => <Card key={i.id} item={i} open={() => open(i)} more={() => more(i)} />)}</Shelf>)}
+  const tv = useMemo(() => r.out && r.out.live ? line(r.out.live).slice(0, 24) : [], [r.out, v]), mine = ch && !/^(topic|24|loved|streaming|ppv)/.test(ch.now || '') && ch.items || [], shows = useMemo(() => r.out ? programmes(mine, q) : [], [r.out, v]), any = r.out && (tv.length || shows.length || (r.out.film || []).length || (r.out.series || []).length);
+  return <div class="page searching"><label class="field"><Icon n="search" /><input ref={input} class="f find" enterkeyhint="search" autocomplete="off" readOnly placeholder="Channels, programmes, films and series" aria-label="Search" value={q} onInput={(e) => type(e.target.value)} /></label>
+    <div class="rows">{tv.length > 0 && <Shelf title="Channels" wide>{tv.map((i, n) => <Channel key={i.key} item={i} open={() => watch(tv, n)} more={(p) => more(i, p, () => watch(tv, n))} />)}</Shelf>}{shows.length > 0 && <Shelf title="On TV" wide>{shows.map(({ item: i, p }) => <Programme key={i.key + p.from} item={i} p={p} open={() => p.from <= Date.now() ? watch(mine, mine.indexOf(i)) : more(i, p, () => watch(mine, mine.indexOf(i)))} more={() => more(i, p, () => watch(mine, mine.indexOf(i)))} />)}</Shelf>}{[['film', 'Movies'], ['series', 'Series']].map(([k, t]) => r.out && r.out[k] && r.out[k].length > 0 && <Shelf key={k} title={t}>{r.out[k].map((i) => <Card key={i.id} item={i} open={() => open(i)} more={() => more(i)} />)}</Shelf>)}
       {r.trouble ? <Notice kind={r.trouble} /> : r.busy ? <Spinner>Searching</Spinner> : r.out && !any ? <Notice kind="nothing" /> : null}</div></div>;
 }
 const Switch = ({ on, name, about, set, id }) => <button class="f opt" role="switch" aria-checked={on} data-id={id} onClick={set}><span><b>{name}</b>{about && <small>{about}</small>}</span><i class={'sw' + (on ? ' on' : '')} /></button>;
