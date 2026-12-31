@@ -4,10 +4,12 @@ const write = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); 
 const listeners = new Set(), changed = () => listeners.forEach((f) => f());
 export const onChange = (f) => { listeners.add(f); return () => listeners.delete(f); };
 const id = (i) => i.kind + ':' + (i.kind === 'live' && i.key || i.id), slim = ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat, radio }) => ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat, radio });
-export const login = { get: () => read('login', null), set: (v) => write('login', v), forget() { ['login', 'loved', 'seen', 'recent', 'settings', 'hidden', 'tones', 'due'].forEach((k) => localStorage.removeItem(P + k)); changed(); } };
+export const login = { get: () => read('login', null), set: (v) => write('login', v), forget() { ['login', 'loved', 'seen', 'recent', 'settings', 'hidden', 'tones', 'due', 'good'].forEach((k) => localStorage.removeItem(P + k)); changed(); } };
 /** regions: null until asked, [] for everywhere. */
 export const settings = { get: () => Object.assign({ hideAdult: true, regions: null, unlabelled: true }, read('settings', {})), set: (v) => { write('settings', Object.assign(settings.get(), v)); changed(); } };
 export const loved = { all: () => read('loved', []), has: (i) => read('loved', []).some((x) => id(x) === id(i)), toggle(i) { const a = loved.all(), rest = a.filter((x) => id(x) !== id(i)), on = rest.length === a.length; write('loved', on ? a.concat(slim(i)) : rest); changed(); return on; } };
+/** Which copy of a channel worked last time, when it was not the first, or was one you chose. */
+export const good = { get: (i) => read('good', {})[i.key], set(i, v) { if (!i.key) return; const a = read('good', {}); if (a[i.key] === v || !a[i.key] && v === i.id) return; delete a[i.key]; if (v !== i.id) a[i.key] = v; write('good', Object.entries(a).slice(-300).reduce((o, [k, q]) => { o[k] = q; return o; }, {})); } };
 /** Programmes to be reminded about: { item, p }. Ones that have been and gone are dropped. */
 export const due = { all: () => read('due', []).filter((d) => d.p.to > Date.now()), has: (i, p) => due.all().some((d) => d.item.key === i.key && d.p.from === p.from), toggle(i, p) { const a = due.all(), rest = a.filter((d) => !(d.item.key === i.key && d.p.from === p.from)); write('due', rest.length === a.length ? a.concat({ item: slim(i), p: { title: p.soon || p.title, from: p.from, to: p.to } }).slice(-40) : rest); changed(); },
   /** The next one that is starting, once. */
