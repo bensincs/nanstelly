@@ -1,7 +1,7 @@
 // The TV guide: channels down the side, time along the top, two days ahead.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Bar, Icon, Logo, Long, Notice, Spinner, clock, day, onAir, useBook, useGuide, useHold, useLoad, useNow, useStore } from './ui.jsx';
-import { book, groups, line, rawChannels, zones } from './service.js';
+import { book, groups, line, rawChannels, topic, TOPICS, zones } from './service.js';
 import { loved, settings } from './store.js';
 import { land, landFirst, onBack } from './remote.js';
 import { Window, useTv } from './telly.jsx';
@@ -33,12 +33,12 @@ function Grid({ items, group, watch, more, watched, playing }) {
     <div class="times"><b>{day(from)}</b><div class="when">{[0, 1, 2, 3].map((n) => <span key={n} style={{ left: n * 25 + '%' }}>{clock(from + n * HALF)}</span>)}{line0 >= 0 && line0 <= 100 && <i style={{ left: line0 + '%' }} />}</div></div>
     <Long items={items} height={2.95} label="Channels" at={watched} top={group}>{(q, n) => <Line item={q} n={n} playing={q.key === playing} from={from} first={!off} look={(v) => look.current(v)} watch={watch} more={(c, r) => more(c, r, () => watch(n))} />}</Long></div>;
 }
-/** From another country, the main guide only takes channels it has listings for. The rest (local stations, single-show loops) have a tab to themselves. */
-const pickOut = (l, now) => { const m = /^(in|more):(.*)/.exec(now), keep = l.filter((c) => m ? c.zone === m[2] && c.listed === (m[1] === 'in') : !c.zone || c.listed); return keep.map((c, n) => Object.assign(c, { num: n + 1 })); };
+/** From another country, the main guide only takes its actual channels. The rest (local stations, single-show loops) have a tab to themselves. */
+const pickOut = (l, now) => { const m = /^(in|more):(.*)/.exec(now), good = (c) => c.listed || c.proper, keep = /^topic:/.test(now) ? l : l.filter((c) => m ? c.zone === m[2] && good(c) === (m[1] === 'in') : !c.zone || good(c)); return keep.map((c, n) => Object.assign(c, { num: n + 1 })); };
 /** The channel list, shared by the guide and by changing channel. */
 export function useChannels(on) {
   useStore(); const v = useBook(), s = settings.get(), k = JSON.stringify([on, s.regions, s.hideAdult, s.unlabelled]), gs = useLoad(() => on ? groups('live') : new Promise(() => {}), [k]), [pick, set] = useState('all'), n = loved.all().filter((i) => i.kind === 'live').length;
-  const many = gs.data && !(s.regions || []).length, now = !gs.data ? null : pick === 'all' && many || !['all', 'loved'].includes(pick) && !/^(in|more):/.test(pick) && !gs.data.some((g) => g.id === pick) ? many ? gs.data[0] && gs.data[0].id : 'all' : pick, raw = useLoad(() => !now ? new Promise(() => {}) : now === 'loved' ? [] : rawChannels(now === 'all' || /^(in|more):/.test(now) ? gs.data.filter((g) => !g.loop) : gs.data.filter((g) => g.id === now)), [/^(in|more):/.test(now) ? 'all' : now, gs.data]);
+  const many = gs.data && !(s.regions || []).length, now = !gs.data ? null : pick === 'all' && many || !['all', 'loved'].includes(pick) && !/^(in|more|topic):/.test(pick) && !gs.data.some((g) => g.id === pick) ? many ? gs.data[0] && gs.data[0].id : 'all' : pick, raw = useLoad(() => !now ? new Promise(() => {}) : now === 'loved' ? [] : /^topic:/.test(now) ? topic(now.slice(6), gs.data) : rawChannels(now === 'all' || /^(in|more):/.test(now) ? gs.data.filter((g) => !g.loop) : gs.data.filter((g) => g.id === now)), [/^(in|more):/.test(now) ? 'all' : now, gs.data]);
   const items = useMemo(() => now === 'loved' ? loved.all().filter((i) => i.kind === 'live').map((c, q) => Object.assign({}, c, { num: q + 1 })) : raw.data ? pickOut(line(raw.data), now) : null, [raw.data, v, now, now === 'loved' && n]);   // channels with listings first, everything else after them
   return { gs, many, now, pick: set, items, raw };
 }
@@ -47,7 +47,7 @@ export function Guide({ ch, watch, more, go }) {
   useEffect(() => { if (first.current && items) { first.current = false; at(here >= 0 ? here : 0); setTimeout(() => { if (!document.activeElement || !document.activeElement.closest('.grid,.pills,.menu-bar')) landFirst('.grid [data-watched] .now') || landFirst('.grid [data-watched] .f') || landFirst('.grid .f') || landFirst('.pills .f'); }, 30); } }, [!!items]);
   const bad = gs.trouble ? <Notice kind={gs.trouble} again={gs.again} /> : gs.data && !gs.data.length ? <Notice kind="region" again={() => go('settings')} label="Open Settings" /> : raw.trouble ? <Notice kind={raw.trouble} again={raw.again} /> : !items ? <Spinner>Loading channels</Spinner> : !items.length ? <Notice kind={now === 'loved' ? 'loved' : 'empty'} /> : null;
   return <div class="page guide"><Window open={() => watch()} />{listing()}
-    {gs.data && gs.data.length > 0 && <div class="pills strip" data-group data-keep>{[!many && { id: 'all', name: 'All channels' }, { id: 'loved', name: 'Favourites' }, ...gs.data.filter((q) => !q.loop && !q.extra), ...(many ? [] : zones()).reduce((a, z) => a.concat({ id: 'in:' + z.id, name: z.name }, { id: 'more:' + z.id, name: `More from ${z.id === 'US' ? 'the US' : z.name}` }), []), ...gs.data.filter((q) => q.loop)].filter(Boolean).map((g) => <button key={g.id} class="f pill" aria-current={now === g.id} onClick={() => { at(null); ch.pick(g.id); }}>{g.name}</button>)}</div>}
+    {gs.data && gs.data.length > 0 && <div class="pills strip" data-group data-keep>{[!many && { id: 'all', name: 'All channels' }, { id: 'loved', name: 'Favourites' }, ...gs.data.filter((q) => !q.loop && !q.extra).reduce((a, q) => a.concat(q, q.name === 'Sports' ? Object.keys(TOPICS).map((k) => ({ id: 'topic:' + k, name: TOPICS[k].name })) : []), []), ...(many ? [] : zones()).reduce((a, z) => a.concat({ id: 'in:' + z.id, name: z.name }, { id: 'more:' + z.id, name: `More from ${z.id === 'US' ? 'the US' : z.name}` }), []), ...gs.data.filter((q) => q.loop)].filter(Boolean).map((g) => <button key={g.id} class="f pill" aria-current={now === g.id} onClick={() => { at(null); ch.pick(g.id); }}>{g.name}</button>)}</div>}
     {bad ? <div class="under">{bad}</div> : <Grid items={items} group={now} watch={(n) => watch(items, n)} more={more} watched={start} playing={t.item && t.item.key} />}</div>;
 }
 const listing = () => book.state === 'loading' && !book.index.size ? <p class="note" role="status"><i class="spin" />Downloading TV listings</p> : null;

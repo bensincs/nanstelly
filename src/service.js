@@ -2,7 +2,7 @@
 import { adult, connect } from './xtream.js';
 import { get } from './device.js';
 import { book } from './listings.js';
-import { divider, key, late, loop, order, pretty, quality, rank, title, titled } from './names.js';
+import { divider, key, late, loop, order, over, pretty, quality, rank, title, titled } from './names.js';
 import { REGIONS, allowed, plain, regionsOf, withoutRegion, zoneOf } from './regions.js';
 import { settings } from './store.js';
 export let x = null; let lists = new Map();
@@ -35,9 +35,17 @@ export async function titles(kind, group) {
   for (const i of [].concat(...lists)) { const raw = i.raw || i.name; if (divider(raw) || !local(i, group.raw) || (settings.get().regions || []).length && !/[a-z]/i.test(plain(i.name))) continue; const t = title(raw), k = t.name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') + (t.year || ''), v = { id: i.id, ext: i.ext, r: rank(raw + ' ' + (group.raws[lists.findIndex((l) => l.includes(i))] || '')) }, had = by.get(k); if (had) { had.versions.push(v); if (!had.icon) had.icon = i.icon; } else by.set(k, Object.assign({}, i, t, { raw, versions: [v] })); }
   return Array.from(by.values()).map((i) => { if (i.versions.length > 1) { i.versions.sort((a, b) => b.r - a.r); i.id = i.versions[0].id; i.ext = i.versions[0].ext; } return i; });
 }
-const real = (i, off) => !divider(i.name) && i.type !== 'movie' && i.type !== 'series' && !/\bINFO\b|NO (EVENT|GAME|MATCH)/i.test(i.name) && (off || i.type !== 'created_live' && !loop(i.name) && !titled(i.name));
+// Groups that hold a country's actual channels, rather than its local stations and streaming services' loops.
+const PROPER = /[|:]\s*(ENTERTAINMENT|NEWS|MOVIES|KIDS|SPORTS?|DOCUMENTAR\w+|MUSIC)\b/i;
+/** Things worth a tab of their own, wherever the provider has put them: channels, streaming channels and live events. */
+export const TOPICS = { golf: { name: 'Golf', group: /GOLF|MASTERS PPV|PRIME(?= )|\bROKU\b|\|\s*TV\b/i, item: /\bgolf|\bPGA\b|DP WORLD TOUR|RYDER CUP|\bLIV GOLF|^(US: )?THE MASTERS -|SOLHEIM/i, empty: /^[\s:]*golf\s*\d*[\s:]*$/i } };
+export async function topic(id, gs) {
+  const t = TOPICS[id], main = await rawChannels(gs.filter((g) => !g.loop)), extra = gs.filter((g) => g.loop).map((g) => { const at = g.raws.map((x, n) => t.group.test(x) ? n : -1).filter((n) => n >= 0); return Object.assign({}, g, { ids: at.map((n) => g.ids[n]), raws: at.map((n) => g.raws[n]) }); }).filter((g) => g.ids.length), more = extra.length ? await rawChannels(extra) : [], had = new Set(main.map((i) => i.id));
+  return main.concat(more.filter((i) => !had.has(i.id))).filter((i) => t.item.test(i.name) && !t.empty.test(i.name) && !(/THE MASTERS -/i.test(i.name) && new Date().getMonth() !== 3));   // those are only ever live in April
+}
+const real = (i, off) => !divider(i.name) && i.type !== 'movie' && i.type !== 'series' && !/\bINFO\b|NO (EVENT|GAME|MATCH)/i.test(i.name) && !(off && over(i.name)) && (off || i.type !== 'created_live' && !loop(i.name) && !titled(i.name));
 export async function rawChannels(gs) {
-  const todo = [].concat(...gs.map((g) => g.ids.map((id, n) => ({ id, off: g.loop, raw: g.raws[n] })))), name = todo.map((g) => g.id).join(), tag = (i, raw) => { const z = away(raw); if (z) i.zone = z; return i; }; if (lists.has(name)) return lists.get(name); const out = []; let bad = null, good = 0; const all = todo.slice();
+  const todo = [].concat(...gs.map((g) => g.ids.map((id, n) => ({ id, off: g.loop, raw: g.raws[n] })))), name = todo.map((g) => g.id).join(), tag = (i, raw) => { const z = away(raw); if (z) { i.zone = z; i.proper = !loop(raw) && PROPER.test(raw) && !/\([KW][A-Z]{2,3}(-\w+)?\)|\b(ABC|CBS|NBC|FOX|CW) (?!SPORTS|NEWS)[A-Z ]*$/i.test(i.name.replace(/\b(HD|4K|RAW)\b/gi, '').trim()); } return i; }; if (lists.has(name)) return lists.get(name); const out = []; let bad = null, good = 0; const all = todo.slice();
   if (todo.length > 80) { const from = new Map(todo.map((g) => [g.id, g])), got = (await x.pick('live', new Set(from.keys()))).filter((i) => real(i, from.get(i.cat).off) && local(i, from.get(i.cat).raw)).map((i) => tag(i, from.get(i.cat).raw)); lists.set(name, got); return got; }   // one long list is kinder than fifty short ones
   const work = async () => { while (todo.length) { const g = todo.shift(); try { const a = await x.items('live', g.id); good++; out[all.indexOf(g)] = a.filter((i) => real(i, g.off) && local(i, g.raw)).map((i) => tag(i, g.raw)); } catch (e) { bad = e; } } };
   await Promise.all([work(), work(), work()]); if (!good && bad) throw bad; const got = [].concat(...out.filter(Boolean)); if (!bad) lists.set(name, got); return got;
@@ -47,8 +55,8 @@ export function line(items) {
   const by = new Map(), mine = settings.get().regions || [], apart = zones().map((z) => z.id), firsts = {}; firsts[''] = order(mine.filter((r) => !apart.includes(zoneOf(r)))); apart.forEach((z) => { firsts[z] = order([z]); });
   for (const i of items) {
     const raw = i.raw || i.name, z = i.zone || '', own = key(raw) || raw, c = book.find({ key: own, zone: i.zone, epg: i.epg }), sure = c && !c.loose && c.name, bare = sure ? key(c.name, true) : own, k = (z ? z + '/' : '') + bare; let ch = by.get(k);
-    if (!ch) by.set(k, ch = { kind: 'live', key: k, bare, zone: z, name: firsts[z] && firsts[z].names[bare] || sure || pretty(raw), icon: c && !c.loose && c.icon || i.icon, epg: i.epg, listed: !!c && !c.loose || !!firsts[z] && firsts[z].has(bare), versions: [], at: by.size });
-    if (!ch.icon) ch.icon = i.icon; if (!ch.epg) ch.epg = i.epg; ch.versions.push({ id: i.id, q: quality(raw), r: rank(raw) });
+    if (!ch) by.set(k, ch = { kind: 'live', key: k, bare, zone: z, name: firsts[z] && firsts[z].names[bare] || sure || pretty(raw), icon: c && !c.loose && c.icon || i.icon, epg: i.epg, listed: !!c && !c.loose || !!firsts[z] && firsts[z].has(bare), proper: false, versions: [], at: by.size });
+    if (i.proper) ch.proper = true; if (!ch.icon) ch.icon = i.icon; if (!ch.epg) ch.epg = i.epg; ch.versions.push({ id: i.id, q: quality(raw), r: rank(raw) });
   }
   const place = (c) => (c.zone ? 1e5 * (1 + apart.indexOf(c.zone)) : 0) + (firsts[c.zone] && firsts[c.zone].has(c.bare) ? firsts[c.zone].get(c.bare) : (c.listed ? 1000 : 9000) + late(c.bare) * 1000), all = Array.from(by.values()).sort((a, b) => place(a) - place(b) || a.at - b.at), taken = new Set(all.filter((c) => !c.zone).map((c) => c.name.toLowerCase()));
   all.forEach((c, n) => { c.versions.sort((a, b) => b.r - a.r); c.id = c.versions[0].id; c.num = n + 1; if (c.zone && taken.has(c.name.toLowerCase())) c.name += ' ' + c.zone; }); return all;
