@@ -1,0 +1,28 @@
+// Drives the shared app with remote keys and with taps, against the pretend provider.
+const { chromium } = require('playwright'), assert = require('node:assert/strict'), APP = 'http://localhost:5180';
+(async () => {
+  const b = await chromium.launch(), bad = [], hosts = new Set();
+  const page = async (o, q) => { const c = await b.newContext(o), p = await c.newPage(); p.on('pageerror', (e) => bad.push(e.stack)); p.on('request', (r) => hosts.add(new URL(r.url()).origin)); await p.goto(APP + q); return p; };
+  const on = (p) => p.evaluate(() => { const e = document.activeElement, b = e.querySelector('b'); return (b || e).innerText.split('\n')[0] || e.placeholder || e.tagName; });
+  const shot = (p, n) => p.screenshot({ path: `test/shots/${n}.png` });
+  const p = await page({ viewport: { width: 1280, height: 720 } }, '/?tv'), key = async (...k) => { for (const x of k) { await p.keyboard.press(x); await p.waitForTimeout(90); } };
+  const type = async (t) => { await key('Enter'); await p.keyboard.type(t); await key('Enter'); };
+  await p.waitForSelector('.login'); await shot(p, 'tv-login');
+  await type('localhost:5181'); await p.keyboard.type('nan'); await key('Enter'); await p.keyboard.type('wrong'); await key('Enter', 'Enter'); await p.waitForFunction(() => document.querySelector('.bad').textContent); await shot(p, 'tv-login-wrong');
+  await key('ArrowUp', 'Enter'); await p.keyboard.press('Control+A'); await p.keyboard.type('biscuits'); await key('Enter', 'Enter'); await p.waitForSelector('.rail'); await p.waitForTimeout(300); await shot(p, 'tv-home');
+  assert.equal(await on(p), 'Telly'); await key('Enter'); await p.waitForSelector('.cats'); await p.waitForTimeout(500); await key('Enter'); await p.waitForTimeout(900); assert.equal(await on(p), 'Tea Time One'); await shot(p, 'tv-live');
+  await key('Enter'); await p.waitForTimeout(150); await key('ArrowUp', 'ArrowUp'); await p.waitForTimeout(200); await key('Escape'); await p.waitForTimeout(200); if (await p.locator('.player').count()) { await key('Escape'); await p.waitForTimeout(200); } assert.equal(await on(p), 'Bingo 24/7', 'back lands on the channel last watched'); await key('ArrowUp', 'ArrowUp');
+  await p.keyboard.down('Enter'); await p.keyboard.down('Enter'); await p.waitForTimeout(100); await p.keyboard.up('Enter'); await p.waitForSelector('.toast'); assert.equal(await p.locator('.player').count(), 0, 'holding OK must not play');
+  await key('ArrowLeft', 'ArrowDown', 'Enter'); await p.waitForTimeout(700); assert.match(await on(p), /^Nan Channel/); for (let i = 0; i < 60; i++) await p.keyboard.press('ArrowDown'); await p.waitForTimeout(300); assert.equal(await on(p), 'Nan Channel 129'); assert(await p.locator('.chan').count() < 60);
+  await key('ArrowLeft'); assert.equal(await on(p), 'UK | General'); await key('Escape'); assert.equal(await on(p), 'Telly');
+  await key('ArrowDown', 'Enter'); await p.waitForTimeout(600); await key('Enter'); await p.waitForTimeout(300); await shot(p, 'tv-films'); await key('ArrowRight', 'Enter'); await p.waitForSelector('.plot:not(:empty)'); await p.waitForTimeout(200); await shot(p, 'tv-film'); assert.equal(await on(p), 'Play'); await key('Escape'); await p.waitForTimeout(100); assert.equal(await on(p), 'Slippers on the Run');
+  await key('Escape', 'ArrowDown', 'Enter'); await p.waitForTimeout(600); await key('Enter'); await p.waitForTimeout(200); await key('Enter'); await p.waitForSelector('.eps'); await p.waitForTimeout(200); await shot(p, 'tv-series'); assert.equal(await on(p), 'Play first episode'); await key('ArrowDown', 'ArrowDown'); assert.match(await on(p), /New Neighbours/); await key('Escape', 'Escape');
+  await key('ArrowDown', 'Enter'); await p.waitForTimeout(200); await type('bis'); await p.waitForSelector('.results .card'); await p.waitForTimeout(900); await shot(p, 'tv-search'); assert.match(await p.locator('.results').innerText(), /Antiques & Biscuits[\s\S]*Great Biscuit Heist/);
+  await key('Escape', 'Escape', 'Escape', 'Escape'); await p.evaluate(() => 0).catch(() => {});
+  const h = await page({ viewport: { width: 1280, height: 720 } }, '/?tv'); await h.close();
+  // A phone, by touch.
+  const m = await page({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '/'); await shot(m, 'phone-login'); await m.fill('input >> nth=0', 'http://localhost:5181/get.php?username=nan&password=biscuits&type=m3u_plus'); await m.tap('.btn.main'); await m.waitForSelector('.rail'); await m.waitForTimeout(300); await shot(m, 'phone-home');
+  await m.tap('.rail button >> nth=1'); await m.waitForSelector('.chan'); await m.tap('.heart >> nth=0'); await m.waitForTimeout(200); await shot(m, 'phone-live'); await m.tap('.rail button >> nth=2'); await m.waitForSelector('.card'); await m.waitForTimeout(200); await shot(m, 'phone-films'); await m.tap('.card >> nth=0'); await m.waitForSelector('.plot:not(:empty)'); await shot(m, 'phone-film'); await m.tap('.backbtn');
+  await m.tap('.rail button >> nth=1'); await m.waitForSelector('.chan'); await m.tap('.chan >> nth=0'); await m.waitForTimeout(700); await shot(m, 'phone-player'); await m.tap('.backbtn'); await m.waitForTimeout(100); assert.equal(await m.locator('.player').count(), 0); await m.tap('.rail button >> nth=5'); await shot(m, 'phone-settings');
+  assert.deepEqual(bad, []); assert.deepEqual([...hosts].filter((x) => x !== APP && x !== 'http://nowhere.invalid' && x !== 'http://localhost:5181'), [], 'nothing else is contacted'); console.log('UI passed'); await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

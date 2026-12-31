@@ -1,0 +1,15 @@
+{
+  "name": "nans-telly",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A daft, friendly TV player for Xtream logins. Fire TV, Android, iPhone, iPad and LG TV.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && (node test/provider.mjs & node dev.mjs)",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": { "preact": "^11.3.0" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}

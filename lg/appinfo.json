@@ -1,0 +1,13 @@
+{
+  "id": "io.github.bensincs.nanstelly",
+  "version": "0.1.0",
+  "vendor": "Nan's Telly",
+  "type": "web",
+  "main": "index.html",
+  "title": "Nan's Telly",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#2b1426",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

@@ -1,0 +1,29 @@
+name: Check
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  shared:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm test && test/media.sh && test/ui.sh
+      - run: android/build.sh debug
+      - run: lg/build.sh
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: brew install xcodegen ffmpeg
+      - run: npm ci && npm run build && test/media.sh && cd ios && xcodegen
+      - name: Build
+        run: cd ios && xcodebuild build-for-testing -project NansTelly.xcodeproj -scheme NansTelly -destination 'generic/platform=iOS Simulator' -derivedDataPath out CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Watch telly in the simulator
+        run: |
+          node test/provider.mjs & cd ios
+          ID=$(xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test-without-building -project NansTelly.xcodeproj -scheme NansTelly -destination "id=$ID" -derivedDataPath out

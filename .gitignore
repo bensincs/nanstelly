@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.gradle/
+art/out/
+ios/*.xcodeproj/
+ios/out/
+ios/App/Info.plist
+*.apk
+*.ipk
+*.jks
+*.keystore
+keystore.properties
+local.properties
+test/media/
+test/shots/

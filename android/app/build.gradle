@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' }
+// Release signing is optional: point NANS_TELLY_SIGNING at a folder holding keystore.properties and nans-telly.jks.
+def keys = System.getenv('NANS_TELLY_SIGNING'), signing = new Properties()
+if (keys && file("$keys/keystore.properties").exists()) file("$keys/keystore.properties").withInputStream { signing.load(it) }
+android {
+    namespace 'io.github.bensincs.nanstelly'
+    compileSdk 35
+    defaultConfig { applicationId 'io.github.bensincs.nanstelly'; minSdk 22; targetSdk 34; versionCode 1; versionName '0.1.0' }   // raise both for every release
+    signingConfigs { if (signing.password) release { storeFile file("$keys/nans-telly.jks"); storePassword signing.password; keyAlias 'nans-telly'; keyPassword signing.password } }
+    buildTypes { release { if (signing.password) signingConfig signingConfigs.release } }
+    sourceSets { main { assets.srcDirs = ['../../dist'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.5.1'
+    implementation 'androidx.media3:media3-ui:1.5.1'
+}
