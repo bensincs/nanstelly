@@ -1,6 +1,6 @@
 {
   "name": "nans-telly",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "A TV player for Xtream logins, for Fire TV and LG TV.",
   "license": "MIT",
