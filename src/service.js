@@ -4,6 +4,7 @@ import { get } from './device.js';
 import { book } from './listings.js';
 import { blank, divider, fixture, key, late, loop, order, over, pretty, quality, rank, title, titled } from './names.js';
 import { REGIONS, allowed, plain, regionsOf, withoutRegion, zoneOf } from './regions.js';
+import { station, stationGuide, stationKnown } from './stations.js';
 import { settings } from './store.js';
 export let x = null; let lists = new Map();
 export function start(login) { x = login && connect(login, get); lists = new Map(); }
@@ -59,9 +60,9 @@ export async function rawChannels(gs) {
 export function line(items) {
   const by = new Map(), mine = settings.get().regions || [], apart = zones().map((z) => z.id), firsts = {}; firsts[''] = order(mine.filter((r) => !apart.includes(zoneOf(r)))); apart.forEach((z) => { firsts[z] = order([z]); });
   for (const i of items) {
-    const fx = fixture(i.raw || i.name), raw = fx && fx.channel || i.raw || i.name, z = i.zone || '', own = key(raw) || raw, c = book.find({ key: own, zone: i.zone, epg: i.epg, show: i.show, stream: i.stream }), sure = c && !c.loose && c.name, bare = sure ? key(c.name, true) : own, k = (z ? z + '/' : '') + bare; let ch = by.get(k);
-    if (!ch) by.set(k, ch = { kind: 'live', key: k, bare, zone: z, name: firsts[z] && firsts[z].names[bare] || sure || pretty(raw), icon: c && !c.loose && c.icon || i.icon, epg: i.epg, listed: !!c && !c.loose && !c.stream || !!firsts[z] && firsts[z].has(bare), proper: false, show: true, versions: [], at: by.size });
-    if (i.proper) ch.proper = true; if (i.stream) ch.stream = true; if (!i.show) ch.show = false; if (!ch.icon) ch.icon = i.icon; if (!ch.epg) ch.epg = i.epg; if (fx && !(fx.at && !fx.live && fx.at + 5 * 3600e3 < Date.now())) ch.event = fx; else if (fx) ch.gone = true; ch.versions.push({ id: i.id, q: quality(raw), r: rank(raw) + (fx ? 20 : 0) });
+    const fx = fixture(i.raw || i.name), raw = fx && fx.channel || i.raw || i.name, z = i.zone || '', st = (z || book.main) === 'US' && !fx && !i.show && station(raw), own = st ? 'LOCAL' + st.call : key(raw) || raw, c = book.find({ key: own, zone: i.zone, epg: i.epg, show: i.show, stream: i.stream }), sure = c && !c.loose && c.name, bare = sure ? key(c.name, true) : own, k = (z ? z + '/' : '') + bare; let ch = by.get(k);
+    if (!ch) by.set(k, ch = { kind: 'live', key: k, bare, zone: z, name: firsts[z] && firsts[z].names[bare] || sure || st && st.name || pretty(raw.replace(/\(([A-Z])\)/gi, ' ')), icon: c && !c.loose && c.icon || i.icon, epg: i.epg, listed: !!c && !c.loose && !c.stream || !!firsts[z] && firsts[z].has(bare), proper: false, show: true, versions: [], at: by.size });
+    if (st) { ch.call = st.call; if (st.name && /\d/.test(st.name) && !/\d/.test(ch.name)) ch.name = st.name; } if (i.proper) ch.proper = true; if (i.stream) ch.stream = true; if (!i.show) ch.show = false; if (!ch.icon) ch.icon = i.icon; if (!ch.epg) ch.epg = i.epg; if (fx && !(fx.at && !fx.live && fx.at + 5 * 3600e3 < Date.now())) ch.event = fx; else if (fx) ch.gone = true; ch.versions.push({ id: i.id, q: quality(raw), r: rank(raw) + (fx ? 20 : 0) });
   }
   for (const [k, c] of by) if (c.gone && !c.event) by.delete(k);
   // Two countries often carry the same fixture; the first will do.
@@ -75,6 +76,6 @@ const EVENING = 180 * 60e3, stamp = (t) => { const d = Math.round((new Date(t).s
 /** What an event channel shows in the guide: until it starts, when it starts. */
 const fixtures = (e) => { const now = Date.now(); if (!e.at && !e.live) return [{ title: e.title, sub: e.league, about: 'Your provider hasn’t said when this starts.', cat: 'Event', img: '', from: now - 1800e3, to: now + 4 * 3600e3 }]; const wait = e.at > now && !e.live ? [{ title: `${stamp(e.at)}  ${e.title}`, sub: e.league, about: `Starts ${stamp(e.at)}.`, cat: 'Coming up', img: '', from: now - 1800e3, to: e.at }] : []; const from = e.at || Date.now() - 1800e3; return wait.concat([{ title: e.title, sub: e.league, about: '', cat: 'Live event', img: '', from: e.live && from > Date.now() ? Date.now() - 6e4 : from, to: Math.max(from + EVENING, e.live ? Date.now() + 3600e3 : 0) }]); };
 const allDay = (i) => { const d = new Date().setHours(0, 0, 0, 0); return { title: i.name, about: 'On all day, one after another. Your provider doesn’t say which one is on now.', cat: 'All day', sub: '', img: '', always: true, from: d, to: d + 72 * 3600e3 }; };
-export const known = (i) => { if (i.event) return fixtures(i.event); const a = book.shows(i); if (a && a.length) return a; return i.show ? [allDay(i)] : x.known(i.id); };
-export const guide = (i) => { const a = known(i); return a ? Promise.resolve(a) : x.guide(i.id).then((g) => g.filter((p) => !EMPTY.test(p.title))); };
+export const known = (i) => { if (i.event) return fixtures(i.event); const a = book.shows(i); if (a && a.length) return a; if (i.show) return [allDay(i)]; const l = i.call && stationKnown(i.call); return l && l.length ? l : x.known(i.id); };
+export const guide = (i) => { const a = known(i); return a ? Promise.resolve(a) : (i.call ? stationGuide(i.call) : Promise.resolve([])).then((l) => l.length ? l : x.guide(i.id)).then((g) => g.filter((p) => !EMPTY.test(p.title))); };
 export { adult, book };
