@@ -1,7 +1,7 @@
 // Real listings, from free public XMLTV guides (see regions.js). Fetched by this device, straight from there, with nothing about you in the request.
 import { Gunzip } from 'fflate';
 import { get } from './device.js';
-import { key, lengthen, pretty } from './names.js';
+import { key, pretty, standIn } from './names.js';
 import { REGIONS, zoneOf } from './regions.js';
 const HOME = () => window.FEEDS || 'https://epgshare01.online/epgshare01/', HOUR = 3600e3, STALE = 10 * HOUR, AHEAD = 50 * HOUR;
 const breathe = () => new Promise((r) => setTimeout(r, 0));
@@ -58,8 +58,9 @@ export const book = {
   /** The guide entry for a channel, by its name or the provider's own guide id. */
   find(item) {
     if (!this.index.size) return null; const full = item.key || key(item.raw || item.name), cut = full.indexOf('/'), zone = cut > 0 ? full.slice(0, cut) : item.zone || this.main, k = full.slice(cut + 1), Z = zone + '/', id = item.epg && key(item.epg.replace(/\.[a-z]{2,3}$/i, '').replace(/[._]/g, ' '));
-    const one = (n) => this.index.get(Z + n) || (/^BBC1[A-Z]/.test(n) ? null : undefined), c = one(k); if (c) return c;
+    const one = (n) => this.index.get(Z + n) , c = one(k); if (c) return c;
     if (/\+1$/.test(k)) { const b = one(k.slice(0, -2)); if (b) return Object.assign({}, b, { name: b.name && b.name + ' +1', later: HOUR }); }
+    const near = standIn(k), other = near && one(near); if (other) return Object.assign({}, other, { loose: true });
     const by = id && id.length > 2 && one(id); return by ? Object.assign({}, by, { loose: true }) : null;   // the provider's own label is often a near neighbour: good for listings, not proof of being the same channel
   },
   shows(item) { const c = this.find(item); if (!c) return null; const n = Date.now(), l = c.later || 0; const a = c.shows.filter((p) => p.to + l > n); return l ? a.map((p) => Object.assign({}, p, { from: p.from + l, to: p.to + l })) : a; },
