@@ -37,7 +37,7 @@ export function fixture(raw, now = Date.now()) {
   if (m = /^([^|]*)\|? ?(.*?) start:(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(s)) { channel = m[1]; title = m[2] || m[1]; at = moment(NY, m[3], m[4] - 1, m[5], m[6], m[7]); return done(); }
   if (m = /^([A-Z]+ \d+): (\d\d):(\d\d) (.+?) (\d\d)\/(\d\d)$/.exec(s)) { channel = m[1]; title = m[4]; at = moment(UK, near(m[6] - 1, m[5], now), m[6] - 1, m[5], m[2], m[3]); return done(); }
   if (m = /^(PPV EVENT \d+|[\w .+&-]+?\d+) ?[:|-] ?(.+?) \((\d\d)\.(\d\d) (\d{1,2}):(\d\d) ([AP]M) ET\)$/i.exec(s)) { channel = m[1]; title = m[2]; at = moment(NY, near(m[3] - 1, m[4], now), m[3] - 1, m[4], hour(m[5], m[7]), m[6]); return done(); }
-  if (m = /^([\w .+&/-]*?\b(?:\d{1,3}|TV)) ?[:|] ?(.*\b(?:vs?\.?|@|at)\b.*)$/i.exec(s)) { channel = m[1]; title = m[2]; return done(); }   // no date, but a match all the same
+  if (m = /^([\w .+&/-]*?\b\d{1,3}|\w[\w .+&/-]* TV) ?[:|] ?(\S.*?\s(?:vs?\.?|@|at)\s.*)$/i.exec(s)) { channel = m[1]; title = m[2]; return done(); }   // no date, but a match all the same
   return null;
 }
 export const titled = (raw) => /[(\[](19|20)\d\d[)\]]|\bS\d{1,2} ?E\d{1,3}\b/i.test(raw);

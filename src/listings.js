@@ -56,8 +56,10 @@ export const book = {
     if (!same) { this.regions = regions; this.main = regions.length ? zoneOf(REGIONS.find((r) => regions.includes(r.id)).id) : 'UK'; this.index = new Map(); this.streams = 'off'; this.at = 0; } this.state = feeds.length ? 'loading' : 'off'; this.tell();
     for (const q of feeds) { const v = await saved(q.f); if (gone()) return; if (v && v.at + AHEAD > Date.now()) { have.set(q.f, v); if (!same) this.add(v, q.extra, q.zone); } }
     if (this.index.size) this.tell();
-    for (const q of feeds) { const had = have.get(q.f); if (!fresh && had && Date.now() - had.at < STALE) continue; if (q.extra && this.index.size && this.state === 'loading' && !fresh) { this.state = 'ready'; this.tell(); }
-      try { const v = await download(q.f); if (gone()) return; have.set(q.f, v); if (had || same) swap = true; else { this.add(v, q.extra, q.zone); this.tell(); } } catch (e) { if (gone()) return; if (!q.extra) bad++; } }
+    // Two at a time, so one slow site never holds up the rest.
+    const todo = feeds.filter((q) => fresh || !have.has(q.f) || Date.now() - have.get(q.f).at >= STALE), work = async () => { while (todo.length && !gone()) { const q = todo.shift(), had = have.get(q.f); if (q.extra && this.index.size && this.state === 'loading' && !fresh) { this.state = 'ready'; this.tell(); }
+      try { const v = await download(q.f); if (gone()) return; have.set(q.f, v); if (had || same) swap = true; else { this.add(v, q.extra, q.zone); this.tell(); swap = swap || q !== feeds[0]; } } catch (e) { if (gone()) return; if (!q.extra) bad++; } } };
+    await Promise.all([work(), work()]); if (gone()) return;   // then put together again, in order of trust
     if (swap) { const into = new Map(); this.at = 0; for (const q of feeds) if (have.has(q.f)) this.add(have.get(q.f), q.extra, q.zone, false, into); this.index.forEach((v, k) => { if (k.includes('~')) into.set(k, v); }); this.index = into; }
     if (feeds.length) { this.state = bad && !this.index.size ? 'failed' : 'ready'; this.tried = Date.now(); this.tell(); }
     if (this.wanted) this.streaming();
