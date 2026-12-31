@@ -76,3 +76,9 @@ The second 20 are planned from what the first 20 turn up.
 **15 and 17. Sport.** Football, F1 and motorsport (with the driver cameras), Boxing and UFC, Rugby, GAA, Golf, DAZN, Racing, Cricket and Tennis. The same match listed twice is one row, with the second as a backup stream. Your own countries' events come first at any given hour. Matches still listed from last season are hidden, and upcoming ones say when they start instead of "On now".
 
 **16. Search finds programmes.** "Harry Potter" shows which channels it is on, now and over the next two days, as well as films and series.
+
+**18. Movies and Series.** Movies had 60 rows and no way to jump, so there is a Browse row of kinds. A film's page shows more like it. Films with no wide picture take their background from the poster's colours.
+
+**19. When things go wrong.** If the telly starts before the Wi-Fi, everything now arrives by itself once there is a connection: channels, listings and the picture. Before, you had to find Try again. A channel that will not play is quietly tried again. The app opens on its own blue instead of a second of black.
+
+**20. Everything again.** The whole walk-through passes in a browser and in the two old versions of Chrome that LG TVs use, and the Fire TV app was driven by remote on an Android TV emulator with the real UK guide. Not yet run on your own Fire TV.

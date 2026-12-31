@@ -7,8 +7,10 @@ const P = { search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.500 
 export const Icon = ({ n, fill }) => <svg viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={P[n]} /></svg>;
 /** Runs a loader and says how it went: { data } | { trouble } | {} while waiting. */
 export function useLoad(load, deps) {
-  const [s, set] = useState({}), [turn, again] = useState(0);
-  useEffect(() => { let live = true; set({}); Promise.resolve().then(load).then((data) => live && set({ data }), (e) => { if (live) set({ trouble: e.kind || 'server' }); }); return () => { live = false; }; }, [...deps, turn]);
+  const [s, set] = useState({}), [turn, again] = useState(0), quiet = useRef(false);
+  // No answer at all is usually a moment's bad Wi-Fi, so it is asked again without anyone pressing anything.
+  useEffect(() => { if (!/^(network|server)$/.test(s.trouble || '')) return undefined; const t = setTimeout(() => { quiet.current = true; again((n) => n + 1); }, 12e3); return () => clearTimeout(t); }, [s]);
+  useEffect(() => { let live = true; if (!quiet.current) set({}); quiet.current = false; Promise.resolve().then(load).then((data) => live && set({ data }), (e) => { if (live) set({ trouble: e.kind || 'server' }); }); return () => { live = false; }; }, [...deps, turn]);
   return Object.assign({ again: () => again((n) => n + 1) }, s);
 }
 export function useStore() { const [, bump] = useState(0); useEffect(() => onChange(() => bump((n) => n + 1)), []); }

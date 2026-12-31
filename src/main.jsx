@@ -17,7 +17,7 @@ start(saved.get()); { const last = recent.all()[0]; if (saved.get() && last) tv.
 function App() {
   const [login, set] = useState(saved.get), [account, setAccount] = useState(null), [tab, go] = useState('tv'), [stack, put] = useState([]), focus = useRef([]), st = useRef(), [where, move] = useState(() => settings.get().regions); st.current = { stack, tab, login };
   useEffect(() => onChange(() => { if (!saved.get()) { tv.off(); start(null); put([]); focus.current = []; go('tv'); set(null); setAccount(null); } move((o) => { const n = settings.get().regions; return JSON.stringify(n) === JSON.stringify(o) ? o : n; }); }), []);
-  useEffect(() => { if (login && !account) x.account().then(setAccount, () => {}); }, [login]);
+  useEffect(() => { if (!login || account) return undefined; let t; const ask = () => x.account().then(setAccount, (e) => { if (e.kind === 'network' || e.kind === 'server') t = setTimeout(ask, 30e3); }); ask(); return () => clearTimeout(t); }, [login]);
   const picking = stack.some((p) => p.countries), key = login && !picking && where ? where.join() : null; useEffect(() => { if (key !== null) book.open(key.split(',').filter(Boolean)); }, [key]);   // wait until you have finished choosing
   const ch = useChannels(login && where && !picking ? login.server + login.user : null);
   useEffect(() => { const a = ch.items; if (!a || !a.length) return; if (!tv.item) tv.tune(a, 0); else if (tv.items.length < 2 || ch.now === 'all' || tv.items.length === a.length) tv.sync(a); }, [ch.items]);
