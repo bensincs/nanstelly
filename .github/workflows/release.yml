@@ -1,0 +1,13 @@
+name: Release
+# android/release.sh pushes a signed APK to the "apk" branch and then a version tag. The signing key never comes to GitHub.
+on: { push: { tags: ['v*'] } }
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: apk }
+      - run: sha256sum -c nans-telly.apk.sha256 && test "$(cat version)" = "$GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" nans-telly.apk nans-telly.apk.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "Nan's Telly $GITHUB_REF_NAME" --notes "Fire TV, Android TV, Android phones and tablets. Download nans-telly.apk and open it."
+        env: { GH_TOKEN: '${{ github.token }}' }

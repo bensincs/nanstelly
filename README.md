@@ -7,6 +7,12 @@ A daft, friendly TV player for Xtream logins. Put in the address, username and p
 - **It is only a player.** It comes with no channels, films or logins. Use it with a service you have the right to watch.
 - **There is no server.** Your login is kept on your device and is only ever sent to your provider. No accounts, no adverts, no tracking.
 
+## Get it
+
+**[Download the APK](https://github.com/bensincs/nanstelly/releases/latest/download/nans-telly.apk)** for Fire TV and Android.
+
+On a Fire TV, install the Downloader app, allow it to install unknown apps in the Fire TV's developer options, and enter `github.com/bensincs/nanstelly/releases/latest/download/nans-telly.apk`.
+
 ## Where it runs
 
 | Device | State |
@@ -24,6 +30,7 @@ You need Node 22, and Docker for Android.
 ```sh
 npm ci
 android/build.sh          # build/nans-telly.apk, signed
+android/release.sh        # the same, then publishes it as a GitHub release
 lg/build.sh               # build/nans-telly.ipk
 npm run build && cd ios && xcodegen && open NansTelly.xcodeproj   # on a Mac: brew install xcodegen
 ```
