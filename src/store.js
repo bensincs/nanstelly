@@ -3,11 +3,13 @@ const P = 'nan.', read = (k, d) => { try { return JSON.parse(localStorage.getIte
 const write = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { /* full or blocked: carry on without */ } };
 const listeners = new Set(), changed = () => listeners.forEach((f) => f());
 export const onChange = (f) => { listeners.add(f); return () => listeners.delete(f); };
-const id = (i) => i.kind + ':' + (i.kind === 'live' && i.key || i.id), slim = ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat }) => ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat });
-export const login = { get: () => read('login', null), set: (v) => write('login', v), forget() { ['login', 'loved', 'seen', 'recent', 'settings'].forEach((k) => localStorage.removeItem(P + k)); changed(); } };
+const id = (i) => i.kind + ':' + (i.kind === 'live' && i.key || i.id), slim = ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat, radio }) => ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat, radio });
+export const login = { get: () => read('login', null), set: (v) => write('login', v), forget() { ['login', 'loved', 'seen', 'recent', 'settings', 'hidden', 'tones', 'due'].forEach((k) => localStorage.removeItem(P + k)); changed(); } };
 /** regions: null until asked, [] for everywhere. */
 export const settings = { get: () => Object.assign({ hideAdult: true, regions: null, unlabelled: true }, read('settings', {})), set: (v) => { write('settings', Object.assign(settings.get(), v)); changed(); } };
 export const loved = { all: () => read('loved', []), has: (i) => read('loved', []).some((x) => id(x) === id(i)), toggle(i) { const a = loved.all(), rest = a.filter((x) => id(x) !== id(i)), on = rest.length === a.length; write('loved', on ? a.concat(slim(i)) : rest); changed(); return on; } };
+/** Channels you never want to see. */
+export const hidden = { all: () => read('hidden', []), has: (i) => read('hidden', []).some((x) => x.key === i.key), toggle(i) { const a = hidden.all(), rest = a.filter((x) => x.key !== i.key); write('hidden', rest.length === a.length ? a.concat({ key: i.key, name: i.name }) : rest); changed(); } };
 export const recent = { all: () => read('recent', []), add(i) { write('recent', [slim(i), ...recent.all().filter((x) => id(x) !== id(i))].slice(0, 14)); changed(); } };
 /** Where you got to. Finished things and false starts are forgotten. */
 export const seen = {

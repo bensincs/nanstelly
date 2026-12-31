@@ -6,7 +6,7 @@ import { book, census, groups, line, programmes, tidied, x } from './service.js'
 import { connect, readLogin } from './xtream.js';
 import { REGIONS } from './regions.js';
 import { title } from './names.js';
-import { login as saved, loved, seen, settings } from './store.js';
+import { hidden, login as saved, loved, seen, settings } from './store.js';
 import { edit, land, landFirst, move } from './remote.js';
 import { verdict, whereabouts } from './place.js';
 import { get, hideKeyboard } from './device.js';
@@ -63,7 +63,8 @@ export function Settings({ account, login, countries, ch }) {
   return <div class="page settings"><div class="sections" data-group data-keep>{Object.keys(parts).map((k) => <button key={k} class="f" aria-current={at === k} onFocus={() => go(k)} onClick={() => move('right')}>{parts[k]}</button>)}</div>
     <div data-group class="long pane" key={at}>{at === 'see' ? <><h2>Countries</h2><button class="f opt" onClick={countries}><span><b>Countries</b><small>{chosen.length ? chosen.map((r) => r.name).join(', ') : 'Every country'}</small></span><Icon n="right" /></button>
       {chosen.length > 0 && <Switch on={s.unlabelled} name="Show groups with no country" about="Some groups don’t say where they’re from, such as “Sports” or “Netflix”." set={() => settings.set({ unlabelled: !s.unlabelled })} />}
-      <h2>Adult content</h2><Switch on={s.hideAdult} name="Hide adult groups" about="Hides groups with words like “adult”, “XXX” or “18+” in their name. It isn’t a lock, and can miss badly named ones." set={() => settings.set({ hideAdult: !s.hideAdult })} /></>
+      <h2>Adult content</h2><Switch on={s.hideAdult} name="Hide adult groups" about="Hides groups with words like “adult”, “XXX” or “18+” in their name. It isn’t a lock, and can miss badly named ones." set={() => settings.set({ hideAdult: !s.hideAdult })} />
+      {hidden.all().length > 0 && <><h2>Hidden channels</h2>{hidden.all().map((c) => <button key={c.key} class="f opt" onClick={() => { hidden.toggle(c); setTimeout(() => landFirst('.pane .f'), 30); }}><b>{c.name}</b><small>Show again</small></button>)}</>}</>
     : at === 'guide' ? <><h2>Listings</h2><button class="f opt" onClick={() => book.open(s.regions || [], true)}><span><b>Update listings now</b><small>{listing}</small></span>{book.state === 'loading' && <i class="spin" />}</button>
       {all.length > 0 && <div class="cover-bar"><p><b>{have} of your {all.length} channels</b> are in the free guides. Your provider is asked about the rest.</p><i class="bar"><i style={{ width: have / all.length * 100 + '%' }} /></i></div>}
       {sources.length > 0 && <><h2>Where they come from</h2><ul class="sources">{sources.map((q) => <li key={q.f}><b>{ORIGIN.find((o) => o[0].test(q.f))[1]}</b><span>{zone(q.zone) === 'United Kingdom' && /IE1/.test(q.f) ? 'Ireland' : zone(q.zone)}</span><span>{q.bad && !q.count ? 'Not available' : `${q.count} channels`}</span></li>)}</ul></>}</>
@@ -85,5 +86,5 @@ export function Sheet({ item, p, watch, open, close }) {
   useStore(); useEffect(() => { landFirst('.sheet .f'); }, []); const on = loved.has(item), live = item.kind === 'live', t = Date.now(), later = p && p.from > t, then = (f) => () => { close(); setTimeout(f, 40); };
   return <div class="layer sheet"><div class="card-sheet" data-group>{p && p.img ? <span class="shot"><Picture src={p.img} plain /></span> : null}<p class="kick">{live ? item.name : item.show ? item.show : item.kind === 'film' ? 'Movie' : 'Series'}</p><h1>{p ? p.title : item.name}</h1>{p && <Facts all={[`${day(p.from)}, ${clock(p.from)} – ${clock(p.to)}`, p.cat, p.sub].filter(Boolean)} />}<p class="plot">{p ? p.about : item.plot}</p>
     {watch && <button class="f opt" onClick={then(watch)}><b>{live ? later ? `Watch ${item.name} now` : 'Watch' : 'Resume'}</b><Icon n="play" fill /></button>}{!live && !item.show && open && <button class="f opt" onClick={then(open)}><b>More details</b><Icon n="right" /></button>}
-    {!item.show && <button class="f opt" onClick={() => loved.toggle(item)}><b>{on ? live ? 'Remove from favourites' : 'Remove from my list' : live ? 'Add to favourites' : 'Add to my list'}</b><Icon n={on ? 'check' : 'plus'} /></button>}{seen.get(item) && <button class="f opt" onClick={then(() => seen.drop(item))}><b>Remove from Continue watching</b></button>}<button class="f opt" onClick={close}><b>Close</b></button></div></div>;
+    {!item.show && <button class="f opt" onClick={() => loved.toggle(item)}><b>{on ? live ? 'Remove from favourites' : 'Remove from my list' : live ? 'Add to favourites' : 'Add to my list'}</b><Icon n={on ? 'check' : 'plus'} /></button>}{live && item.key && <button class="f opt" onClick={then(() => hidden.toggle(item))}><b>{hidden.has(item) ? 'Show this channel again' : 'Hide this channel'}</b></button>}{seen.get(item) && <button class="f opt" onClick={then(() => seen.drop(item))}><b>Remove from Continue watching</b></button>}<button class="f opt" onClick={close}><b>Close</b></button></div></div>;
 }

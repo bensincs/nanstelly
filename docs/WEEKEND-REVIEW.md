@@ -82,3 +82,28 @@ The second 20 are planned from what the first 20 turn up.
 **19. When things go wrong.** If the telly starts before the Wi-Fi, everything now arrives by itself once there is a connection: channels, listings and the picture. Before, you had to find Try again. A channel that will not play is quietly tried again. The app opens on its own blue instead of a second of black.
 
 **20. Everything again.** The whole walk-through passes in a browser and in the two old versions of Chrome that LG TVs use, and the Fire TV app was driven by remote on an Android TV emulator with the real UK guide. Not yet run on your own Fire TV.
+
+## Plan: second 20 passes
+
+21. Radio out of the TV list, into a tab of its own
+22. A channel keeps the same number in every tab
+23. Hide channels you never want
+24. Reminders
+25. Every UK and Irish name, read by eye
+26. Text size
+27. Films and episodes: the player
+28. Signing in and the first few minutes
+29. Other countries' lists
+30. Do the main channels really play?
+31. Start with the version that worked last time
+32. What is on now, at a glance
+33. Favourites
+34. LG again
+35. Left on for hours
+36. Privacy and leaks
+37. Reading the code again
+38. README pictures and guides
+39. Everything again
+40. The pull request
+
+## What happened, continued
