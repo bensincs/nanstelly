@@ -1,7 +1,7 @@
 // One film or series, search, countries, settings, sign in, and the little menu that holding OK brings up.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Icon, Notice, Picture, Spinner, clock, day, minutes, says, useBook, useLoad, useStore } from './ui.jsx';
-import { Card, Channel, Facts, Programme, Shelf, facts } from './browse.jsx';
+import { Alike, Card, Channel, Facts, Programme, Shelf, Wash, facts } from './browse.jsx';
 import { book, census, groups, line, programmes, tidied, x } from './service.js';
 import { connect, readLogin } from './xtream.js';
 import { REGIONS } from './regions.js';
@@ -10,13 +10,13 @@ import { login as saved, loved, seen, settings } from './store.js';
 import { edit, land, landFirst, move } from './remote.js';
 import { verdict, whereabouts } from './place.js';
 import { get, hideKeyboard } from './device.js';
-export function Detail({ item, play }) {
+export function Detail({ item, play, open, more }) {
   const s = useLoad(() => x[item.kind](item.id), [item.id]), d = s.data || {}, [season, pick] = useState(0); useStore();
   const got = seen.get(item), queue = useMemo(() => (d.seasons || []).reduce((a, q) => a.concat(q.episodes.map((e) => Object.assign({}, e, { show: item.name, icon: e.icon || d.back || item.icon }))), []), [d]), next = queue.findIndex((e) => seen.get(e)), start = next < 0 ? 0 : next, se = d.seasons && d.seasons[season], on = loved.has(item);
   useEffect(() => { if (s.data || item.kind === 'film') landFirst('.f.main'); if (s.data && next >= 0) pick(Math.max(0, d.seasons.findIndex((q) => q.n === queue[next].season))); }, [s.data]);
-  return <div class={'layer detail ' + item.kind}><div class="hero tall">{d.back ? <span class="shot" key={d.back}><Picture src={d.back} plain /></span> : <span class="cover"><Picture src={d.icon || item.icon} plain /></span>}<div class="words"><p class="kick">{item.kind === 'film' ? 'Movie' : 'Series'}</p><h1>{item.name}</h1><Facts all={facts(item, d)} /><p class="plot">{d.plot || item.plot}</p>{d.cast && <p class="cast">{d.cast}</p>}
+  return <div class={'layer detail ' + item.kind}><div class="hero tall">{!d.back && <Wash src={d.icon || item.icon} />}{d.back ? <span class="shot" key={d.back}><Picture src={d.back} plain /></span> : <span class="cover"><Picture src={d.icon || item.icon} plain /></span>}<div class="words"><p class="kick">{item.kind === 'film' ? 'Movie' : 'Series'}</p><h1>{item.name}</h1><Facts all={facts(item, d)} /><p class="plot">{d.plot || item.plot}</p>{d.cast && <p class="cast">{d.cast}</p>}
     <div class="acts" data-group>{item.kind === 'film' ? <button class="f btn main" onClick={() => play([item], 0)}><Icon n="play" fill />{got ? `Resume, ${minutes(got.d - got.t)} left` : 'Play'}</button> : queue.length > 0 && <button class="f btn main" onClick={() => play(queue, start)}><Icon n="play" fill />{next < 0 ? 'Play' : 'Resume'} S{queue[start].season} E{queue[start].n}</button>}{got && <button class="f btn" onClick={() => play([item], 0, true)}><Icon n="restart" />Start again</button>}<button class="f btn" onClick={() => loved.toggle(item)}><Icon n={on ? 'check' : 'plus'} />{on ? 'In my list' : 'Add to my list'}</button></div></div></div>
-    {item.kind === 'series' && (s.trouble ? <Notice kind={s.trouble} again={s.again} /> : !s.data ? <Spinner>Loading episodes</Spinner> : !queue.length ? <Notice kind="empty" /> : <div class="episodes">{d.seasons.length > 1 && <div class="pills strip" data-group data-keep>{d.seasons.map((q, i) => <button key={q.n} class="f pill" aria-current={i === season} onClick={() => pick(i)}>Series {q.n}</button>)}</div>}
+    {item.kind === 'film' && <Alike item={item} open={open} more={more} />}{item.kind === 'series' && (s.trouble ? <Notice kind={s.trouble} again={s.again} /> : !s.data ? <Spinner>Loading episodes</Spinner> : !queue.length ? <Notice kind="empty" /> : <div class="episodes">{d.seasons.length > 1 && <div class="pills strip" data-group data-keep>{d.seasons.map((q, i) => <button key={q.n} class="f pill" aria-current={i === season} onClick={() => pick(i)}>Series {q.n}</button>)}</div>}
       <div class="strip eps" data-group key={season}>{se.episodes.map((e) => { const g = seen.get(e), i = queue.findIndex((o) => o.id === e.id); return <button key={e.id} class="f card wide ep" onClick={() => play(queue, i)}><span class="art"><Picture src={queue[i].icon} name={'' + e.n} />{g && <i class="bar"><i style={{ width: g.t / g.d * 100 + '%' }} /></i>}</span><b>{e.n}. {e.name.replace(/^.*?S\d+\s*E\d+\s*[-–:]?\s*/i, '') || `Episode ${e.n}`}</b><small>{e.length > 0 && minutes(e.length)}</small>{e.plot && <p>{e.plot}</p>}</button>; })}</div></div>)}</div>;
 }
 export function Search({ open, watch, more, ch }) {

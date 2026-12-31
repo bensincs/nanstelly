@@ -21,10 +21,12 @@ export const Shelf = ({ title, children, wide, n }) => <section class={'shelf' +
 const Ghosts = ({ wide }) => [0, 1, 2, 3, 4, 5, 6, 7].map((n) => <div key={n} class={'card ghost' + (wide ? ' wide' : '')}><span class="art" /></div>);
 /** Details for whatever is highlighted, once you have settled on it. */
 function useDetails(item) { const [d, set] = useState({}), k = key(item); useEffect(() => { let live = true; if (!item || !['film', 'series'].includes(item.kind)) return undefined; const t = setTimeout(() => x[item.kind](item.id).then((v) => live && set({ k, v }), () => {}), 450); return () => { live = false; clearTimeout(t); }; }, [k]); return d.k === k ? d.v : {}; }
+/** For a film with no wide picture: its poster's own colours, very softly, behind everything. A tiny blurred picture stretched, so it costs the TV nothing. */
+export const Wash = ({ src }) => src ? <span class="wash" key={src}><img src={src} alt="" onError={(e) => { e.target.style.display = 'none'; }} /></span> : null;
 function Hero({ at }) {
   const item = at && at.item, live = item && item.kind === 'live', d = useDetails(item), t = useNow(), p = onAir(useGuide(live ? item : null)); if (!item) return <section class="hero" />;
   const art = live ? p && p.img : d.back;
-  return <section class="hero">{art ? <span class="shot" key={art}><Picture src={art} plain /></span> : !live && item.icon ? <span class="cover" key={item.icon}><Picture src={item.icon} plain /></span> : live ? <span class="cover on"><Logo item={item} /></span> : null}
+  return <section class="hero">{!art && !live && <Wash src={item.icon} />}{art ? <span class="shot" key={art}><Picture src={art} plain /></span> : !live && item.icon ? <span class="cover" key={item.icon}><Picture src={item.icon} plain /></span> : live ? <span class="cover on"><Logo item={item} /></span> : null}
     <div class="words"><p class="kick">{at.why}</p><h1>{live && p ? p.title : item.show || item.name}</h1>{live ? <><p class="facts"><span>{item.name}</span>{p && <span>{clock(p.from)} – {clock(p.to)}</span>}{p && p.cat && <span>{p.cat}</span>}</p>{p && <Bar from={p.from} to={p.to} at={t} />}<p class="plot">{p && p.about}</p></> : <>{item.show ? <Facts all={[`Series ${item.season}, episode ${item.n}`, item.name]} /> : <Facts all={facts(item, d)} />}<p class="plot">{d.plot || item.plot}</p></>}</div></section>;
 }
 /** A row that fetches its films only when you get near it. */
@@ -41,7 +43,8 @@ export function Films({ open, play, more, all, go }) {
   if (gs.trouble) return <div class="page mid"><Notice kind={gs.trouble} again={gs.again} /></div>; if (!gs.data) return <div class="page mid"><Spinner>Loading movies</Spinner></div>; if (!gs.data.length) return <div class="page mid"><Notice kind="region" again={() => go('settings')} label="Open Settings" /></div>;
   return <div class="page show" ref={box}><Hero at={at} /><div class="rows">{part.length > 0 && <Shelf title="Continue watching" n={0}>{part.map((q) => <Card key={q.item.id} item={q.item} bar={q.t / q.d} onFocus={show(q.item, 'Continue watching', 0)} sub={minutes(q.d - q.t) + ' left'} open={() => play([q.item], 0)} more={() => more(q.item, null, () => play([q.item], 0))} />)}</Shelf>}
     {mine.length > 0 && <Shelf title="My list" n={start - 1}>{mine.map((i) => <Card key={i.id} item={i} onFocus={show(i, 'My list', start - 1)} open={() => open(i)} more={() => more(i)} />)}</Shelf>}
-    {gs.data.map((g, n) => <Group key={g.id} g={g} kind="film" n={n + start} near={n + start <= row + 2 && n + start >= row - 6} show={show} open={open} more={more} all={() => all('film', g)} />)}</div></div>;
+    {gs.data.map((g, n) => <><Group key={g.id} g={g} kind="film" n={n + start} near={n + start <= row + 2 && n + start >= row - 6} show={show} open={open} more={more} all={() => all('film', g)} />
+      {n === 0 && gs.data.length > 6 && <section class="shelf kinds"><h2>Browse</h2><div class="strip" data-group>{gs.data.slice(1).map((q) => <button key={q.id} class="f kind" onFocus={() => near(start + 1)} onClick={() => all('film', q)}>{q.name}</button>)}</div></section>}</>)}</div></div>;
 }
 /** Series: a library of box sets. A wall of covers, with the story and where you are up to at the side. */
 export function Series({ open, play, more, go }) {
@@ -56,6 +59,11 @@ export function Series({ open, play, more, go }) {
 function About({ item }) {
   const d = useDetails(item); if (!item) return <aside class="about" />; const ep = item.kind === 'episode', all = d.seasons ? d.seasons.reduce((n, q) => n + q.episodes.length, 0) : 0, up = d.seasons && d.seasons.reduce((a, q) => a.concat(q.episodes), []).find((e) => seen.get(e));
   return <aside class="about"><span class="still" key={d.back || item.icon}><Picture src={d.back || item.icon} plain /></span><h1>{item.show || item.name}</h1>{ep ? <Facts all={[`Series ${item.season}, episode ${item.n}`]} /> : <Facts all={[d.year || item.year, d.genre, item.rating > 0 && `${item.rating.toFixed(1)} / 10`].filter(Boolean)} />}{ep ? <p class="count">{item.name}</p> : d.seasons ? <p class="count">{d.seasons.length} series, {all} episode{all === 1 ? '' : 's'}</p> : null}{up && <p class="count next-up">You’re on S{up.season} E{up.n}</p>}<p class="plot">{d.plot || item.plot}</p></aside>;
+}
+/** More from the same group, under a film's details. */
+export function Alike({ item, open, more }) {
+  const s = useLoad(async () => { if (!item.cat) return null; const g = (await groups('film')).find((q) => q.ids.includes(item.cat)); if (!g) return null; const a = (await titles('film', { ...g, ids: [item.cat], raws: [g.raws[g.ids.indexOf(item.cat)]] })).filter((i) => i.name !== item.name && i.icon), at = a.length > 40 ? Array.from(item.name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % (a.length - 24), 7) : 0; return { name: g.name, a: a.slice(at, at + 24) }; }, [item.id]);
+  return s.data && s.data.a.length > 3 ? <div class="alike"><Shelf title={'More in ' + s.data.name}>{s.data.a.map((i) => <Card key={i.id} item={i} open={() => open(i)} more={() => more(i)} />)}</Shelf></div> : null;
 }
 /** Everything in one group. */
 export function All({ kind, group, open, more }) {

@@ -3,7 +3,7 @@ const P = 'nan.', read = (k, d) => { try { return JSON.parse(localStorage.getIte
 const write = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { /* full or blocked: carry on without */ } };
 const listeners = new Set(), changed = () => listeners.forEach((f) => f());
 export const onChange = (f) => { listeners.add(f); return () => listeners.delete(f); };
-const id = (i) => i.kind + ':' + (i.kind === 'live' && i.key || i.id), slim = ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call }) => ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call });
+const id = (i) => i.kind + ':' + (i.kind === 'live' && i.key || i.id), slim = ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat }) => ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat });
 export const login = { get: () => read('login', null), set: (v) => write('login', v), forget() { ['login', 'loved', 'seen', 'recent', 'settings'].forEach((k) => localStorage.removeItem(P + k)); changed(); } };
 /** regions: null until asked, [] for everywhere. */
 export const settings = { get: () => Object.assign({ hideAdult: true, regions: null, unlabelled: true }, read('settings', {})), set: (v) => { write('settings', Object.assign(settings.get(), v)); changed(); } };

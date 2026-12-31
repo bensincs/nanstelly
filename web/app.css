@@ -81,3 +81,6 @@ h1{font-size:2.3rem;font-weight:500;line-height:1.12;letter-spacing:-.015em}h2{f
 .logo.plate img{background:#e6ecf7;border-radius:.2rem;padding:.12rem .2rem}
 .f:focus .logo:not(.plate) img{background:var(--cell);border-radius:.2rem;padding:.12rem .2rem}
 .guide>.pills.sub{top:15.85rem;padding-top:0}.guide.two .info{height:18.3rem}.guide.two>.under{padding-top:6rem}.pills.sub .pill{height:1.75rem}.pills.sub .pill:focus{color:var(--dark);font-weight:600}.pills.sub .pill{font-size:.84rem;color:var(--dim)}.pills.sub [aria-current=true]:not(:focus){color:#fff;background:rgba(77,184,255,.18);border-radius:.25rem}
+.wash{position:absolute;left:0;top:0;width:80rem;height:45rem;overflow:hidden;opacity:.62}.wash img{position:absolute;left:0;top:0;width:8rem;height:4.5rem;object-fit:cover;filter:blur(.55rem) saturate(1.25);transform:scale(11);transform-origin:12% 12%}.wash:after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(0deg,#07080c 18%,rgba(7,8,12,.55) 55%,rgba(7,8,12,.75))}
+.shelf.kinds{height:5.7rem!important}.kind{flex:none;height:2.7rem;padding:0 1.2rem;margin-right:.5rem;border-radius:.25rem;background:rgba(255,255,255,.1);color:#fff;font-size:.95rem;white-space:nowrap}
+.alike{position:relative;z-index:2;margin-top:1.6rem}.alike .card{width:7.6rem}
