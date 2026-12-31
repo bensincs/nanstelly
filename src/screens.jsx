@@ -7,7 +7,8 @@ import { connect, readLogin } from './xtream.js';
 import { REGIONS } from './regions.js';
 import { title } from './names.js';
 import { login as saved, loved, seen, settings } from './store.js';
-import { edit, land, landFirst } from './remote.js';
+import { edit, land, landFirst, move } from './remote.js';
+import { verdict, whereabouts } from './place.js';
 import { get, hideKeyboard } from './device.js';
 export function Detail({ item, play }) {
   const s = useLoad(() => x[item.kind](item.id), [item.id]), d = s.data || {}, [season, pick] = useState(0); useStore();
@@ -45,17 +46,30 @@ export function Countries({ done }) {
   return <div class="layer countries"><div class="side"><h1>Your countries</h1><p>Turn on the countries you watch. Channels, movies and series from everywhere else are hidden, and the TV guide uses real listings for the ones you choose.</p><p class="tally">{chosen.length ? REGIONS.filter((r) => chosen.includes(r.id)).map((r) => r.name).join(', ') : 'Showing every country'}</p><button class="f btn main" onClick={() => { settings.set({ regions: chosen }); done(); }}>{chosen.length ? 'Done' : 'Show everything'}</button></div>
     <div class="opts long" data-group>{c.trouble ? <Notice kind={c.trouble} again={c.again} /> : !rows ? <Spinner>Finding countries</Spinner> : <>{rows.map((r) => <Switch key={r.id} id={r.id} on={chosen.includes(r.id)} name={r.name} about={`${c.data[r.id] || 0} group${c.data[r.id] === 1 ? '' : 's'}`} set={() => flip(r.id)} />)}{!rows.length && <p class="none">Your provider doesn’t label its groups by country, so there’s nothing to choose.</p>}</>}</div></div>;
 }
-export function Settings({ account, login, countries }) {
-  useStore(); useBook(); const s = settings.get(), [sure, ask] = useState(false), chosen = REGIONS.filter((r) => (s.regions || []).includes(r.id)); useEffect(() => { landFirst('.settings .f'); }, []);
-  const listing = book.state === 'loading' ? 'Downloading' : book.state === 'failed' ? 'Couldn’t be downloaded. Using your provider’s listings' : book.state === 'ready' ? `${book.index.size} channels, updated ${day(book.at) === 'Today' ? 'today' : new Date(book.at).toLocaleDateString('en-GB', { weekday: 'long' })} at ${clock(book.at)}` : 'Choose a country to get full listings';
-  return <div class="page settings"><h1>Settings</h1><div data-group class="long">
-    <h2>What you see</h2><button class="f opt" onClick={countries}><span><b>Countries</b><small>{chosen.length ? chosen.map((r) => r.name).join(', ') : 'Every country'}</small></span><Icon n="right" /></button>
-    {chosen.length > 0 && <Switch on={s.unlabelled} name="Show groups with no country" about="Some groups don’t say where they’re from, such as “Sports” or “Netflix”." set={() => settings.set({ unlabelled: !s.unlabelled })} />}
-    <Switch on={s.hideAdult} name="Hide adult groups" about="Hides groups with words like “adult”, “XXX” or “18+” in their name. It isn’t a lock, and can miss badly named ones." set={() => settings.set({ hideAdult: !s.hideAdult })} />
-    <h2>TV guide</h2><button class="f opt" onClick={() => book.open(s.regions || [], true)}><span><b>Update listings</b><small>{listing}</small></span></button>
-    <h2>Account</h2><div class="opt flat"><span><b>{login.user}</b><small>{[login.server.replace(/^https?:\/\//, ''), account && account.ends > 0 && `ends ${new Date(account.ends).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, account && account.screens > 0 && `${account.screens} screen${account.screens > 1 ? 's' : ''} at once`].filter(Boolean).join(' · ')}</small></span></div>
-    <button class="f opt danger" onClick={() => sure ? saved.forget() : ask(true)} onBlur={() => ask(false)}><span><b>{sure ? 'Press OK again to sign out' : 'Sign out'}</b><small>Removes your login, favourites and history from this device.</small></span></button>
-    <p class="fine">Nan’s Telly {VERSION}. Open source. Channels, movies and series come from your provider; listings come from epgshare01.online, epg.pw and the Freeview guide.</p></div></div>;
+const ORIGIN = [[/epg\.pw/, 'EPG.PW'], [/Freeview/, 'Freeview'], [/PlutoTV/, 'Pluto TV'], [/SamsungTVPlus/, 'Samsung TV Plus'], [/Roku/, 'The Roku Channel'], [/PLEX/, 'Plex'], [/./, 'Main guide']];
+const when = (t) => `${day(t) === 'Today' ? 'today' : new Date(t).toLocaleDateString('en-GB', { weekday: 'long' })} at ${clock(t)}`;
+function Where() {
+  const s = useLoad(whereabouts, []), a = useLoad(async () => { const t = Date.now(); await x.account(); return Date.now() - t; }, []), p = s.data, v = p && verdict(p);
+  return <><h2>Where you appear to be</h2><div class="place">{s.trouble ? <><b>Couldn’t check</b><p>The service that knows didn’t answer. This doesn’t affect your channels.</p></> : !p ? <><b>Checking</b><p><i class="spin" /></p></> : <><b>{p.city && p.city !== p.country ? `${p.city}, ${p.country}` : p.country}</b><p class={v.vpn ? 'yes' : ''}>{v.says}</p><p class="dim">{[p.by, p.ip].filter(Boolean).join(' · ')}</p></>}</div>
+    <h2>Your TV provider</h2><div class="place"><b>{a.trouble ? says(a.trouble)[0] : a.data == null ? 'Checking' : 'Connected'}</b><p>{a.trouble ? says(a.trouble)[1] : a.data != null && (a.data < 200 ? 'Answered straight away.' : `Answered in ${(a.data / 1000).toFixed(1)} seconds.`)}</p></div>
+    <button class="f opt" onClick={() => { s.again(); a.again(); }}><b>Check again</b></button><p class="fine">Some channels only work from certain countries. If yours won’t play, this is worth a look. The place comes from geojs.io, and is only asked for on this page.</p></>;
+}
+/** Sections down the side; what is in them to the right. */
+export function Settings({ account, login, countries, ch }) {
+  useStore(); useBook(); const s = settings.get(), [sure, ask] = useState(false), [at, go] = useState('see'), chosen = REGIONS.filter((r) => (s.regions || []).includes(r.id)); useEffect(() => { landFirst('.settings .f'); }, []);
+  const all = ch && ch.now === 'all' && ch.items || [], have = all.filter((c) => c.listed || c.call).length, src = Array.from(book.sources.values()), sources = src.filter((q) => q.count || q.bad), zone = (z) => (REGIONS.find((r) => r.id === z) || {}).name;
+  const listing = book.state === 'loading' ? 'Downloading' : book.state === 'failed' ? 'Couldn’t be downloaded. Using your provider’s listings' : book.state === 'ready' ? `Updated ${when(book.at)}. They renew themselves twice a day.` : 'Choose a country to get full listings';
+  const parts = { see: 'What you see', guide: 'TV guide', where: 'Connection', account: 'Account', about: 'About' };
+  return <div class="page settings"><div class="sections" data-group data-keep>{Object.keys(parts).map((k) => <button key={k} class="f" aria-current={at === k} onFocus={() => go(k)} onClick={() => move('right')}>{parts[k]}</button>)}</div>
+    <div data-group class="long pane" key={at}>{at === 'see' ? <><h2>Countries</h2><button class="f opt" onClick={countries}><span><b>Countries</b><small>{chosen.length ? chosen.map((r) => r.name).join(', ') : 'Every country'}</small></span><Icon n="right" /></button>
+      {chosen.length > 0 && <Switch on={s.unlabelled} name="Show groups with no country" about="Some groups don’t say where they’re from, such as “Sports” or “Netflix”." set={() => settings.set({ unlabelled: !s.unlabelled })} />}
+      <h2>Adult content</h2><Switch on={s.hideAdult} name="Hide adult groups" about="Hides groups with words like “adult”, “XXX” or “18+” in their name. It isn’t a lock, and can miss badly named ones." set={() => settings.set({ hideAdult: !s.hideAdult })} /></>
+    : at === 'guide' ? <><h2>Listings</h2><button class="f opt" onClick={() => book.open(s.regions || [], true)}><span><b>Update listings now</b><small>{listing}</small></span>{book.state === 'loading' && <i class="spin" />}</button>
+      {all.length > 0 && <div class="cover-bar"><p><b>{have} of your {all.length} channels</b> are in the free guides. Your provider is asked about the rest.</p><i class="bar"><i style={{ width: have / all.length * 100 + '%' }} /></i></div>}
+      {sources.length > 0 && <><h2>Where they come from</h2><ul class="sources">{sources.map((q) => <li key={q.f}><b>{ORIGIN.find((o) => o[0].test(q.f))[1]}</b><span>{zone(q.zone) === 'United Kingdom' && /IE1/.test(q.f) ? 'Ireland' : zone(q.zone)}</span><span>{q.bad && !q.count ? 'Not available' : `${q.count} channels`}</span></li>)}</ul></>}</>
+    : at === 'where' ? <Where /> : at === 'account' ? <><h2>Signed in as</h2><div class="place"><b>{login.user}</b><p>{login.server.replace(/^https?:\/\//, '')}</p><p class="dim">{[account && account.ends > 0 && `Ends ${new Date(account.ends).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, account && account.screens > 0 && `${account.screens} screen${account.screens > 1 ? 's' : ''} at once`].filter(Boolean).join(' · ')}</p></div>
+      <button class="f opt danger" onClick={() => sure ? saved.forget() : ask(true)} onBlur={() => ask(false)}><span><b>{sure ? 'Press OK again to sign out' : 'Sign out'}</b><small>Removes your login, favourites and history from this device.</small></span></button></>
+    : <><h2>Nan’s Telly</h2><div class="place"><b>Version {VERSION}</b><p>Free and open source. No adverts, and nothing about you is collected.</p><p class="dim">github.com/bensincs/nanstelly</p></div><h2>The remote</h2><ul class="sources keys"><li><b>Up and down</b><span>Change channel</span></li><li><b>OK</b><span>Options for what you’re watching</span></li><li><b>Hold OK</b><span>Details and favourites</span></li><li><b>Back</b><span>The TV guide, then one step back at a time</span></li></ul></>}</div></div>;
 }
 export function Login({ done }) {
   const [v, set] = useState({ server: '', user: '', pass: '' }), [s, say] = useState({}), form = useRef(); useEffect(() => { landFirst('.login .f'); }, []);

@@ -60,3 +60,7 @@ The second 20 are planned from what the first 20 turn up.
 **8. Accuracy.** Checked against the provider's own guide for 438 channels. Of those that differed, nearly all were the provider's placeholders, different wording, or the provider using the wrong feed for +1 and West Coast channels. Notices such as "This channel is now closed" are no longer shown as programmes.
 
 **9. Channel list.** A group labelled "8K" holds spare copies of most sport channels; they are now backups for the channels you have. Racing, Cricket and Tennis have tabs, using groups that were hidden before.
+
+**11. Where you appear to be.** Settings, Connection shows the town and country the internet sees, and whether a VPN looks to be on, by comparing that with the clock the telly is set to. It also says whether your provider is answering. Tested through a real VPN in Paris.
+
+**12. Settings.** Sections down the side: What you see, TV guide, Connection, Account, About. The guide section shows how many of your channels have listings and where they come from.

@@ -65,3 +65,6 @@ test('listings refresh themselves, and old ones do until new ones arrive', async
     down = true; await book.open(['FI']); assert.equal(book.state, 'failed'); down = false; book.tick(); for (let i = 0; i < 50 && book.state !== 'ready'; i++) await new Promise((r) => setTimeout(r, 10)); assert.equal(book.state, 'ready', 'and it tries again by itself');
   } finally { Date.now = clock; }
 });
+test('whether a VPN looks to be on', async () => {
+  const { verdict } = await import('../src/place.js'), t = Date.UTC(2026, 11, 31), v = (zone, mine) => verdict({ zone }, t, mine).vpn; assert.equal(v('Europe/Paris', 'Europe/London'), true); assert.equal(v('Europe/Dublin', 'Europe/London'), false); assert.equal(v('Europe/London', 'UTC'), null); assert.equal(v(undefined, 'Europe/London'), null); assert.match(verdict({ zone: 'Europe/Paris' }, t, 'America/New_York').says, /New York time/);
+});

@@ -40,7 +40,7 @@ async function download(file, stream) {
   const v = { at: Date.now(), channels: Array.from(x.channels), shows: x.shows }; for (const k in v.shows) v.shows[k].sort((a, b) => a.from - b.from); save(file, v); return v;
 }
 export const book = {
-  main: 'UK', version: 0, state: 'off', at: 0, count: 0, index: new Map(), heard: new Set(), turn: 0,
+  main: 'UK', regions: [], sources: new Map(), version: 0, state: 'off', at: 0, count: 0, index: new Map(), heard: new Set(), turn: 0,
   tell() { this.version++; this.heard.forEach((f) => f()); },
   /** zone: which country's channels these are. UK and Irish ones are looked up together, others apart. */
   add(v, extra, zone = 'UK', stream, into = this.index) {
@@ -50,15 +50,17 @@ export const book = {
     [['UK/STV', 'UK/STVCENTRAL']].forEach(([a, b]) => { const c = into.get(b); if (c && !into.has(a)) into.set(a, Object.assign({}, c, { name: '' })); });
     if (!stream) this.at = this.at ? Math.min(this.at, v.at) : v.at;
   },
+  /** For Settings: every guide in use, how many channels it covers and when it came. */
+  note(q, v, bad) { this.sources.set(q.f, { f: q.f, zone: q.zone, count: v ? Object.keys(v.shows).length : 0, at: v ? v.at : 0, bad: !!bad }); },
   /** Loads the guides for these regions. What this device has is shown at once, then anything old is replaced behind the scenes. */
   async open(regions, fresh) {
     const me = ++this.turn, feeds = feedsFor(regions), same = this.index.size && String(this.regions) === String(regions), have = new Map(), gone = () => me !== this.turn; let bad = 0, swap = false;
     if (!same) { this.regions = regions; this.main = regions.length ? zoneOf(REGIONS.find((r) => regions.includes(r.id)).id) : 'UK'; this.index = new Map(); this.streams = 'off'; this.at = 0; } this.state = feeds.length ? 'loading' : 'off'; this.tell();
     for (const q of feeds) { const v = await saved(q.f); if (gone()) return; if (v && v.at + AHEAD > Date.now()) { have.set(q.f, v); if (!same) this.add(v, q.extra, q.zone); } }
-    if (this.index.size) this.tell();
+    if (!same) this.sources = new Map(); feeds.forEach((q) => { const v = have.get(q.f); if (!same || v) this.note(q, v); }); if (this.index.size) this.tell();
     // Two at a time, so one slow site never holds up the rest.
     const todo = feeds.filter((q) => fresh || !have.has(q.f) || Date.now() - have.get(q.f).at >= STALE), work = async () => { while (todo.length && !gone()) { const q = todo.shift(), had = have.get(q.f); if (q.extra && this.index.size && this.state === 'loading' && !fresh) { this.state = 'ready'; this.tell(); }
-      try { const v = await download(q.f); if (gone()) return; have.set(q.f, v); if (had || same) swap = true; else { this.add(v, q.extra, q.zone); this.tell(); swap = swap || q !== feeds[0]; } } catch (e) { if (gone()) return; if (!q.extra) bad++; } } };
+      try { const v = await download(q.f); if (gone()) return; have.set(q.f, v); this.note(q, v); if (had || same) swap = true; else { this.add(v, q.extra, q.zone); this.tell(); swap = swap || q !== feeds[0]; } } catch (e) { if (gone()) return; if (!q.extra) bad++; this.note(q, had, true); } } };
     await Promise.all([work(), work()]); if (gone()) return;   // then put together again, in order of trust
     if (swap) { const into = new Map(); this.at = 0; for (const q of feeds) if (have.has(q.f)) this.add(have.get(q.f), q.extra, q.zone, false, into); this.index.forEach((v, k) => { if (k.includes('~')) into.set(k, v); }); this.index = into; }
     if (feeds.length) { this.state = bad && !this.index.size ? 'failed' : 'ready'; this.tried = Date.now(); this.tell(); }
@@ -67,7 +69,7 @@ export const book = {
   /** A telly can be left on for days. Called now and then: gets new listings before the old ones run out, and tries again after a failure. */
   tick() { if (this.state === 'failed' || this.state === 'ready' && this.regions.length && Date.now() - this.at > STALE && Date.now() - this.tried > 36e5) this.open(this.regions); if (this.streams === 'ready' && Date.now() - this.streamed > STALE) { this.streams = 'off'; this.streaming(); } },
   /** The guides for free streaming channels are big and most people never need them, so they wait until something on screen does. */
-  async streaming() { this.wanted = true; if (this.streams !== 'off' || this.state === 'loading') return; this.streams = 'loading'; const me = this.turn; for (const q of feedsFor(this.regions || [], true)) { let v = await saved(q.f); if (!v || Date.now() - v.at > STALE) try { v = await download(q.f, true); } catch (e) { /* an old one will do */ } if (me !== this.turn) { this.streams = 'off'; return; } if (v) { this.add(v, true, q.zone, true); this.tell(); } } this.streams = 'ready'; this.streamed = Date.now(); this.tell(); },
+  async streaming() { this.wanted = true; if (this.streams !== 'off' || this.state === 'loading') return; this.streams = 'loading'; const me = this.turn; for (const q of feedsFor(this.regions || [], true)) { let v = await saved(q.f); if (!v || Date.now() - v.at > STALE) try { v = await download(q.f, true); } catch (e) { /* an old one will do */ } if (me !== this.turn) { this.streams = 'off'; return; } this.note(q, v, !v); if (v) { this.add(v, true, q.zone, true); this.tell(); } } this.streams = 'ready'; this.streamed = Date.now(); this.tell(); },
   /** The guide entry for a channel, by its name or the provider's own guide id. */
   find(item) {
     if (!this.index.size || item.show) return null; const full = item.key || key(item.raw || item.name), cut = full.indexOf('/'), zone = cut > 0 ? full.slice(0, cut) : item.zone || this.main, k = full.slice(cut + 1), Z = zone + '/', id = item.epg && key(item.epg.replace(/\.[a-z]{2,3}$/i, '').replace(/[._]/g, ' '));

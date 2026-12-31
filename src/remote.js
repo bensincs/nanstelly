@@ -52,6 +52,7 @@ export function move(dir) {
 let near = 1; if (g && g !== group) { const q = g.getBoundingClientRect(); if (side ? q.top < a.bottom && q.bottom > a.top : q.left < a.right && q.right > a.left) near = .08; }   // a whole column or row counts as next to you, even where it is empty
     const score = Math.max(0, ahead) + (off * 3 + mid * (side ? .3 : .6)) * near + stranger; if (score < low) { low = score; best = e; }
   }
+  if (!best && side && from.closest('.pills')) { const l = Array.from(from.closest('.pills').querySelectorAll('.f')); best = dir === 'left' ? l[l.length - 1] : l[0]; }   // a long row of tabs goes round
   if (!best && dir === 'up' && menu && page && page.contains(from)) best = menu;
   if (!best) return false;
   const keep = best.closest('[data-keep]'); if (keep && !side && keep !== group) best = keep.querySelector('[aria-current=true]') || best;   // menus are entered where you left them
