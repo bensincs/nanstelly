@@ -9,5 +9,5 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: apk }
       - run: sha256sum -c nans-telly.apk.sha256 && test "$(cat version)" = "$GITHUB_REF_NAME"
-      - run: gh release create "$GITHUB_REF_NAME" nans-telly.apk nans-telly.apk.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "Nan's Telly $GITHUB_REF_NAME" --notes "Fire TV, Android TV, Android phones and tablets. Download nans-telly.apk and open it."
+      - run: gh release create "$GITHUB_REF_NAME" nans-telly.apk nans-telly.apk.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "Nan's Telly $GITHUB_REF_NAME" --notes "For Fire TV and Android TV. Download nans-telly.apk and open it."
         env: { GH_TOKEN: '${{ github.token }}' }

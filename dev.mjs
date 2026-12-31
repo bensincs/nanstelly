@@ -2,9 +2,8 @@
 import http from 'node:http'; import { watch } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { extname, join, normalize } from 'node:path'; import { Readable } from 'node:stream'; import { execFile } from 'node:child_process';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.ttf': 'font/ttf' }, port = process.env.PORT || 5180, pages = new Set();
 const RELOAD = '<script>{const e=new EventSource("/changes");e.onmessage=()=>location.reload();let lost=false;e.onerror=()=>{lost=true};e.onopen=()=>{if(lost)location.reload()}}</script>';
-const BOTH = `<!doctype html><meta charset="utf-8"><title>Nan's Telly, TV and phone</title><style>body{margin:0;height:100vh;display:flex;gap:24px;align-items:center;justify-content:center;background:#111}iframe{border:0;border-radius:14px;flex:none}.tv{width:1280px;height:720px}.phone{width:390px;height:780px}</style><body><iframe class="tv" src="/?tv"></iframe><iframe class="phone" src="/"></iframe><script>const fit=()=>{document.body.style.zoom=Math.min(1,innerWidth/1740,innerHeight/810)};fit();onresize=fit</script>`;
-// With VIDEO=here, video goes through this server too, so that all of it takes this server's route out (see dev-vpn.sh). Playlists are rewritten to match.
-const here = process.env.VIDEO === 'here', through = (u) => '/v?u=' + encodeURIComponent(u);
+// Video goes through this server too, so that all of it takes this server's route out (see dev-vpn.sh). Playlists are rewritten to match.
+const through = (u) => '/v?u=' + encodeURIComponent(u);
 const video = async (q, s, to) => {
   const stop = new AbortController(); s.on('close', () => stop.abort());   // let go of the provider's one stream as soon as the page does
   const r = await fetch(to, { signal: stop.signal, headers: q.headers.range ? { range: q.headers.range } : {} }), type = r.headers.get('content-type') || '';
@@ -18,9 +17,9 @@ http.createServer(async (q, s) => {
   const u = new URL(q.url, 'http://x');
   try {
     if (u.pathname === '/changes') { s.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); s.write(':\n\n'); pages.add(s); q.on('close', () => pages.delete(s)); return; }
-    if (u.pathname === '/both') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end(BOTH); }
-    if (u.pathname === '/v' && here) return await video(q, s, u.searchParams.get('u'));
+    if (u.pathname === '/mpegts.js') { s.writeHead(200, { 'content-type': 'text/javascript' }); return s.end(await readFile('node_modules/mpegts.js/dist/mpegts.js')); }
+    if (u.pathname === '/v') return await video(q, s, u.searchParams.get('u'));
     if (u.pathname === '/x') { const r = await fetch(u.searchParams.get('u')); s.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/octet-stream' }); return r.body ? Readable.fromWeb(r.body).pipe(s) : s.end(); }
-    const p = u.pathname === '/' ? '/index.html' : normalize(u.pathname), body = await readFile(join('dist', p)); s.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream', 'cache-control': 'no-store' }); s.end(p === '/index.html' ? (here ? '<script>window.NanDev=(u)=>"/v?u="+encodeURIComponent(u)</script>' : '') + body + RELOAD : body);
+    const p = u.pathname === '/' ? '/index.html' : normalize(u.pathname), body = await readFile(join('dist', p)); s.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream', 'cache-control': 'no-store' }); s.end(p === '/index.html' ? (process.env.FEEDS ? `<script>window.FEEDS=${JSON.stringify(process.env.FEEDS)}</script>` : '') + '<script src="/mpegts.js"></script><script>window.NanDev=(u)=>"/v?u="+encodeURIComponent(u)</script>' + body + RELOAD : body);
   } catch (e) { if (s.headersSent) return s.destroy(); s.writeHead(e.code === 'ENOENT' ? 404 : 502); s.end(); }
-}).listen(port, process.env.HOST || '127.0.0.1', () => console.log(`http://localhost:${port}/both  (or /?tv for the TV layout, / for the phone)`));
+}).listen(port, process.env.HOST || '127.0.0.1', () => console.log(`http://localhost:${port}`));

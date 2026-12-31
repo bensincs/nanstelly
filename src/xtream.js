@@ -22,7 +22,7 @@ export const adult = (name) => /\b(xxx|adults?|porn\w*|erotic\w*)\b|18\s*\+|\+\s
 
 // One shape for everything on screen: { kind, id, name, icon, cat, ... }
 export const shape = {
-  live: (x) => ({ kind: 'live', id: text(x.stream_id), name: text(x.name), icon: picture(x.stream_icon), cat: text(x.category_id), num: text(x.num) }),
+  live: (x) => ({ kind: 'live', id: text(x.stream_id), name: text(x.name), icon: picture(x.stream_icon), cat: text(x.category_id), epg: text(x.epg_channel_id) }),
   film: (x) => ({ kind: 'film', id: text(x.stream_id), name: text(x.name), icon: picture(x.stream_icon), cat: text(x.category_id), ext: text(x.container_extension) || 'mp4', rating: number(x.rating) }),
   series: (x) => ({ kind: 'series', id: text(x.series_id), name: text(x.name), icon: picture(x.cover), cat: text(x.category_id), rating: number(x.rating), plot: text(x.plot) }),
 };
@@ -90,7 +90,7 @@ export function connect(login, get) {
     known,
     async guide(id) {
       const had = known(id); if (had) return had;
-      const d = await ask(`&action=get_short_epg&stream_id=${q(id)}&limit=8`, 0);
+      const d = await ask(`&action=get_short_epg&stream_id=${q(id)}&limit=30`, 0);
       const value = list(d && d.epg_listings).map((p) => ({ title: unbase64(p.title), about: unbase64(p.description), from: number(p.start_timestamp) * 1000, to: number(p.stop_timestamp) * 1000 }))
         .filter((p) => p.title && p.to > Date.now()).sort((a, b) => a.from - b.from);
       if (guides.size > 600) guides.delete(guides.keys().next().value);
@@ -114,7 +114,8 @@ export function connect(login, get) {
     },
     /** Every address worth trying, best first. */
     addresses(item, hlsFirst) {
-      if (item.kind === 'live') { const a = [stream('live', item.id, 'ts'), stream('live', item.id, 'm3u8')]; return hlsFirst ? a.reverse() : a; }
+      // The chosen version in both formats, then the other versions of the same channel.
+      if (item.kind === 'live') { const both = (id) => { const a = [stream('live', id, 'ts'), stream('live', id, 'm3u8')]; return hlsFirst ? a.reverse() : a; }; return [item.id, ...(item.versions || []).map((v) => v.id).filter((id) => id !== item.id).slice(0, 3)].reduce((a, id) => a.concat(both(id)), []); }
       return [stream(item.kind === 'film' ? 'movie' : 'series', item.id, item.ext)];
     },
   };

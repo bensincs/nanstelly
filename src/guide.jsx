@@ -1,40 +1,51 @@
-// The TV guide: channels down the side, time along the top.
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { Bar, Clock, Icon, Long, Picture, clock, useHold, useNow } from './bits.jsx';
-import { Says, thinks } from './nan.jsx';
-import { loved } from './store.js';
-const HALF = 30 * 60e3, SPAN = 3 * HALF;
-// Guides are asked for a few at a time, and only for channels that stay on screen: providers do not like being hammered.
-const queue = []; let busy = 0;
-const next = () => { while (busy < 3 && queue.length) { const j = queue.shift(); if (j.dead) continue; busy++; j.run().then(() => { busy--; next(); }); } };
-export function useGuide(x, id, wait = 280) {
-  const [g, set] = useState(() => id ? x.known(id) : null);
-  useEffect(() => {
-    if (!id) return undefined; const had = x.known(id); set(had); if (had) return undefined;
-    const j = { run: () => x.guide(id).then((v) => { if (!j.dead) set(v); }, () => { if (!j.dead) set([]); }) }, t = setTimeout(() => { queue.push(j); next(); }, wait); return () => { j.dead = true; clearTimeout(t); };
-  }, [x, id]);
-  return g;
+// The TV guide: channels down the side, time along the top, two days ahead.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Bar, Icon, Logo, Long, Notice, Spinner, clock, day, onAir, useBook, useGuide, useHold, useLoad, useNow, useStore } from './ui.jsx';
+import { book, groups, line, rawChannels } from './service.js';
+import { loved, settings } from './store.js';
+import { land, landFirst, onBack } from './remote.js';
+import { Window, useTv } from './telly.jsx';
+const HALF = 30 * 60e3, SPAN = 4 * HALF, MAX = 46 * 2 * HALF, half = (t) => Math.floor(t / HALF) * HALF;
+/** Programmes for this stretch of time, with the gaps filled so every channel can be landed on. */
+function blocks(g, a, b) {
+  const out = []; let t = a; if (g) for (const p of g) { if (p.to <= t || p.from >= b) continue; if (p.from > t + 60e3 && (out.length || p.from > Date.now())) out.push({ from: t, to: p.from, none: true }); out.push(p); t = p.to; }
+  if (t < b) out.push({ from: t, to: b, none: true, wait: !g }); return out;
 }
-export const initials = (n) => n.replace(/^[^|:]{2,6}[|:]\s*/, '').split(/\s+/).map((w) => w[0]).filter((q) => /[\p{L}\d]/u.test(q)).slice(0, 3).join('').toUpperCase();
-export const Logo = ({ item }) => <span class="logo"><Picture src={item.icon} name={initials(item.name)} /></span>;
-export const current = (g, t = Date.now()) => g && g[0] && g[0].from <= t ? g[0] : null;
-function Line({ x, item, n, base, look, open, love, tell }) {
-  const g = useGuide(x, item.id), hold = useHold(love), first = useRef(), end = base + SPAN, t = Date.now(), pc = (ms) => (ms - base) / SPAN * 100;
-  let blocks = (g || []).filter((p) => p.from < end && p.to > base);
-  if (!blocks.length || blocks[0].from > t) blocks = [{ title: g ? 'Nothing listed. Pot luck, love.' : '', from: base, to: blocks.length ? blocks[0].from : end, none: true }, ...blocks];
-  useEffect(() => { if (document.activeElement === first.current) look({ item, p: blocks[0] }); }, [g]);
-  return <div class="line-up" ref={hold} data-line={n} data-name={item.name}><div class="chan" onClick={open}><Logo item={item} /><span><b>{item.name}</b>{item.num && <small>{item.num}</small>}</span>{loved.has(item) && <Icon n="heart" fill />}</div>
-    <div class="when">{blocks.map((p, i) => { const a = i ? Math.max(0, pc(p.from)) : 0, b = Math.min(100, pc(p.to)), on = !i; return <button key={i ? p.from : 'now'} ref={i ? undefined : first} class={'f prog' + (on ? ' now' : '') + (p.none ? ' none' : '')} style={{ left: a + '%', width: `calc(${b - a}% - .25rem)` }} aria-label={`${item.name}, ${p.title || 'on now'}${on ? '' : ' at ' + clock(p.from)}`}
-      onFocus={() => look({ item, p })} onClick={() => on ? open() : tell(`Not on till ${clock(p.from)}, love.`)}><b>{p.title || '…'}</b></button>; })}</div></div>;
+function Line({ item, n, playing, from, first, look, watch, more }) {
+  const g = useGuide(item), hold = useHold(() => more(item, onAir(g))), row = useRef(), t = Date.now(), end = from + SPAN, bs = blocks(g, from, end);
+  const show = (p) => look({ item, p }); const mark = g ? g.length + '/' + (g[0] ? g[0].from : 0) : '';
+  useEffect(() => { const e = document.activeElement; if (row.current.contains(e) && e.dataset.from) show(bs.find((p) => p.from === +e.dataset.from) || bs[0]); }, [mark, from]);
+  return <div class={'line' + (playing ? ' playing' : '')} ref={hold} data-line={n} data-first={first ? 1 : 0} data-name={item.name}><div class="chan" onClick={() => watch(n)}><span class="num">{item.num}</span><Logo item={item} /><b>{item.name}</b>{loved.has(item) && <Icon n="check" />}</div>
+    <div class="when" ref={row}>{bs.map((p, i) => { const a = i ? Math.max(0, (p.from - from) / SPAN * 100) : 0, b = Math.min(100, (p.to - from) / SPAN * 100), now = p.from <= t && p.to > t; return <button key={i ? p.from : 'first'} class={'f prog' + (now ? ' now' : '') + (p.none ? ' none' : '') + (p.from < from ? ' cut' : '')} data-from={p.from} data-to={p.to} style={{ left: a + '%', width: `calc(${b - a}% - .22rem)` }} aria-label={`${item.name}: ${p.none ? 'no listing' : p.title + ', ' + clock(p.from)}`} onFocus={() => show(p)} onClick={() => p.none || p.from <= t ? watch(n) : more(item, p)}><span><b>{p.none ? p.wait ? '' : item.listed ? 'No listing' : 'No listings available' : p.title}</b>{!p.none && b - a > 14 && <small>{clock(p.from)}{p.sub && ` · ${p.sub}`}</small>}</span></button>; })}</div></div>;
 }
-export function Epg({ x, items, play, love, tell, watched }) {
-  const t = useNow(), base = Math.floor(t / HALF) * HALF, [at, look] = useState(null), p = at && at.p, i = at ? at.item : items[0], on = p && p.from <= t && !p.none;
-  return <div class="epg"><header class="info"><Logo item={i} /><div><p class="kick">{i.name}{p && !p.none && <> · {on ? 'On now' : 'Later'} · {clock(p.from)} to {clock(p.to)}</>}</p><h1>{p && !p.none ? p.title : i.name}</h1>{on && <Bar from={p.from} to={p.to} at={t} />}<p class="plot">{p && p.about}</p></div><Says>{thinks(i)}</Says><Clock /></header>
-    <div class="times"><b>Today</b><div class="when">{[0, 1, 2].map((n) => <span key={n} style={{ left: n * 100 / 3 + '%' }}>{clock(base + n * HALF)}</span>)}<i style={{ left: (t - base) / SPAN * 100 + '%' }} /></div></div>
-    <Long items={items} height={3.7} label="Channels" at={watched}>{(q, n) => <Line x={x} item={q} n={n} base={base} look={look} open={() => play(n)} love={() => love(q)} tell={tell} />}</Long></div>;
+function Info({ first, tell }) {
+  const t = useNow(), [at, set] = useState(null); tell.current = set; const i = at ? at.item : first, p = at && !at.p.none ? at.p : null, live = p && p.from <= t && p.to > t;
+  return <header class="info"><div><h1>{p ? p.title : i.name}</h1><p class="facts"><span>{i.num} {i.name}</span>{p ? <><span>{live ? 'On now' : day(p.from)}, {clock(p.from)} – {clock(p.to)}</span>{p.cat && <span>{p.cat}</span>}</> : at && !at.p.wait ? <span>No listing for this time</span> : null}</p>{live && <Bar from={p.from} to={p.to} at={t} />}<p class="plot">{p && (p.sub ? p.sub + '. ' : '') + p.about}</p></div></header>;
 }
-/** The same thing for a phone: what is on now, one channel to a row. */
-export function Channel({ x, item, open, children }) {
-  const p = current(useGuide(x, item.id)), t = useNow();
-  return <div class="row"><button class="f chan" onClick={open}><Logo item={item} /><span><b>{item.name}</b>{p && <><small>{p.title}</small><Bar from={p.from} to={p.to} at={t} /></>}</span></button>{children}</div>;
+function Grid({ items, group, watch, more, watched, playing }) {
+  const t = useNow(), base = half(t), [off, shift] = useState(0), from = base + off, look = useRef(() => {}), box = useRef(), go = useRef(), st = useRef(); st.current = { off, base, from }; useStore();
+  useEffect(() => { const e = box.current, f = (x) => { const d = x.detail, c = st.current, to = d.dir === 'right' ? d.to + 1 : d.from - 1, want = Math.max(0, Math.min(MAX, half(to) - c.base - (d.dir === 'right' ? HALF : SPAN - HALF * 2))); if (d.dir === 'left' && c.off === 0 || want === c.off) return; go.current = { n: d.n, to: Math.max(to, c.base + 1) }; shift(want); }; e.addEventListener('page', f); return () => e.removeEventListener('page', f); }, []);
+  useLayoutEffect(() => { const w = go.current; go.current = null; if (!w) return; const all = Array.from(box.current.querySelectorAll(`[data-line="${w.n}"] .f`)); land(all.find((e) => +e.dataset.from <= w.to && +e.dataset.to > w.to) || all[0]); }, [off]);
+  useEffect(() => onBack(() => { if (!box.current.contains(document.activeElement) || document.querySelector('.layer') || !st.current.off) return false; const l = document.activeElement.closest('[data-line]'); go.current = { n: l ? +l.dataset.line : 0, to: Date.now() }; shift(0); return true; }), []);
+  useEffect(() => { shift(0); }, [group]);
+  const line0 = (t - from) / SPAN * 100;
+  return <div class="grid" ref={box}><Info first={items[0]} tell={look} />
+    <div class="times"><b>{day(from)}</b><div class="when">{[0, 1, 2, 3].map((n) => <span key={n} style={{ left: n * 25 + '%' }}>{clock(from + n * HALF)}</span>)}{line0 >= 0 && line0 <= 100 && <i style={{ left: line0 + '%' }} />}</div></div>
+    <Long items={items} height={2.95} label="Channels" at={watched} top={group}>{(q, n) => <Line item={q} n={n} playing={q.key === playing} from={from} first={!off} look={(v) => look.current(v)} watch={watch} more={(c, r) => more(c, r, () => watch(n))} />}</Long></div>;
 }
+/** The channel list, shared by the guide and by changing channel. */
+export function useChannels(on) {
+  useStore(); const v = useBook(), s = settings.get(), k = JSON.stringify([on, s.regions, s.hideAdult, s.unlabelled]), gs = useLoad(() => on ? groups('live') : new Promise(() => {}), [k]), [pick, set] = useState('all'), n = loved.all().filter((i) => i.kind === 'live').length;
+  const many = gs.data && (!(s.regions || []).length || gs.data.length > 60), now = !gs.data ? null : pick === 'all' && many || pick !== 'all' && pick !== 'loved' && !gs.data.some((g) => g.id === pick) ? many ? gs.data[0] && gs.data[0].id : 'all' : pick, raw = useLoad(() => !now ? new Promise(() => {}) : now === 'loved' ? [] : rawChannels(now === 'all' ? gs.data : gs.data.filter((g) => g.id === now)), [now, gs.data]);
+  const items = useMemo(() => now === 'loved' ? loved.all().filter((i) => i.kind === 'live').map((c, q) => Object.assign({}, c, { num: q + 1 })) : raw.data ? line(raw.data) : null, [raw.data, v, now, now === 'loved' && n]);
+  return { gs, many, now, pick: set, items, raw };
+}
+export function Guide({ ch, watch, more, go }) {
+  const { gs, many, now, items, raw } = ch, first = useRef(true), t = useTv(), here = items ? items.findIndex((i) => t.item && i.key === t.item.key) : -1, [start, at] = useState(null); useBook();
+  useEffect(() => { if (first.current && items) { first.current = false; at(here >= 0 ? here : 0); setTimeout(() => { if (!document.activeElement || !document.activeElement.closest('.grid,.pills,.menu-bar')) landFirst('.grid [data-watched] .now') || landFirst('.grid [data-watched] .f') || landFirst('.grid .f') || landFirst('.pills .f'); }, 30); } }, [!!items]);
+  const bad = gs.trouble ? <Notice kind={gs.trouble} again={gs.again} /> : gs.data && !gs.data.length ? <Notice kind="region" again={() => go('settings')} label="Open Settings" /> : raw.trouble ? <Notice kind={raw.trouble} again={raw.again} /> : !items ? <Spinner>Loading channels</Spinner> : !items.length ? <Notice kind={now === 'loved' ? 'loved' : 'empty'} /> : null;
+  return <div class="page guide"><Window open={() => watch()} />{listing()}
+    {gs.data && gs.data.length > 0 && <div class="pills strip" data-group data-keep>{[!many && { id: 'all', name: 'All channels' }, { id: 'loved', name: 'Favourites' }, ...gs.data].filter(Boolean).map((g) => <button key={g.id} class="f pill" aria-current={now === g.id} onClick={() => { at(null); ch.pick(g.id); }}>{g.name}</button>)}</div>}
+    {bad ? <div class="under">{bad}</div> : <Grid items={items} group={now} watch={(n) => watch(items, n)} more={more} watched={start} playing={t.item && t.item.key} />}</div>;
+}
+const listing = () => book.state === 'loading' && !book.index.size ? <p class="note" role="status"><i class="spin" />Downloading TV listings</p> : null;

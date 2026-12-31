@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds, signs and publishes a release of the version in package.json. Raise it there, in build.gradle (with versionCode) and in lg/appinfo.json first.
+# Builds, signs and publishes a release of the version in package.json. Raise it there, in build.gradle (with versionCode) first.
 set -eu; cd "$(dirname "$0")/.."; V=v$(node -p 'require("./package.json").version')
 [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first"; exit 1; }
 grep -q "versionName '${V#v}'" android/app/build.gradle || { echo "build.gradle has a different version"; exit 1; }

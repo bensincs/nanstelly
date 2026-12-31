@@ -1,61 +1,64 @@
-<img src="web/happy.webp" width="220" align="right" alt="Nan in her armchair with a cup of tea and the remote">
-
 # Nan's Telly
 
-A daft, friendly TV player for Xtream logins. Put in the address, username and password your TV provider gave you, and Nan does the rest: live channels with a guide, films, series, search, favourites, and carrying on where you left off.
+A TV player for Xtream logins, made for Fire TV. It works like a telly: it comes on with the last channel you watched, up and down change channel, and Back opens the guide with the picture still playing in the corner.
 
-- **It is only a player.** It comes with no channels, films or logins. Use it with a service you have the right to watch.
-- **There is no server.** Your login is kept on your device and is only ever sent to your provider. No accounts, no adverts, no tracking.
+- **Live TV**, full screen, with what's on now and next.
+- **TV Guide**, two days ahead, with real channel names, logos and listings for the countries you choose. Different versions of a channel (HD, 4K and so on) are one row, and if one fails the next is tried.
+- **Movies** and **Series**, with resume, next episode, sound and subtitle choices, and a list of your own.
+- **Countries** can be turned on and off in Settings, and everything else disappears.
+
+It is only a player. It comes with no channels, films or logins. Use it with a service you have the right to watch.
+
+## What it talks to
+
+There is no server behind it. Your login is kept on your device and is only ever sent to your provider. Listings come from the free public files at [epgshare01.online](https://epgshare01.online), fetched directly by your device with nothing about you in the request; channels missing from those use your provider's own listings. Pictures load from wherever the provider or the listings keep them.
 
 ## Get it
 
-**[Download the APK](https://github.com/bensincs/nanstelly/releases/latest/download/nans-telly.apk)** for Fire TV and Android.
+**[Download the APK](https://github.com/bensincs/nanstelly/releases/latest/download/nans-telly.apk)**
 
 On a Fire TV, install the Downloader app, allow it to install unknown apps in the Fire TV's developer options, and enter `github.com/bensincs/nanstelly/releases/latest/download/nans-telly.apk`.
 
-## Where it runs
+## The remote
 
-| Device | State |
-| --- | --- |
-| Fire TV, Android TV | Works. Tested on an Android TV emulator with a pretend provider. |
-| Android phones and tablets | Same app, touch layout. Layout tested in a phone-sized browser. |
-| iPhone and iPad | In `ios/`. You build it yourself on a Mac with Xcode. |
-| LG TV | Packages, but has not been tried on a real TV yet. |
-| Web browser | Not supported. Browsers block most providers, and getting round that would need a server in the middle. |
+| Button | Watching TV | In the guide |
+| --- | --- | --- |
+| Up, Down | Change channel | Move between channels |
+| OK | Options: guide, channels, coming up, favourite, sound, quality | Watch, or details if it's on later |
+| Left, Right | Channel list, coming up | Earlier and later, then the menu |
+| Hold OK | | Details and favourites |
+| Back | TV Guide | Back to now, then full screen |
 
 ## Building
 
-You need Node 22, and Docker for Android.
+You need Node 22 and Docker.
 
 ```sh
 npm ci
 android/build.sh          # build/nans-telly.apk, signed
 android/release.sh        # the same, then publishes it as a GitHub release
-lg/build.sh               # build/nans-telly.ipk
-npm run build && cd ios && xcodegen && open NansTelly.xcodeproj   # on a Mac: brew install xcodegen
 ```
 
-The first Android build makes a signing key in `~/.nans-telly-signing`. **Back that folder up.** Without it you cannot update an installed app, only remove it and start again.
-
-For an LG TV, turn on [developer mode](https://webostv.developer.lge.com/develop/getting-started/developer-mode-app) and install the `.ipk` with `ares-install`. Without a paid Apple account, an iPhone app you build yourself needs reinstalling every 7 days.
+The first build makes a signing key in `~/.nans-telly-signing`. **Back that folder up.** Without it you cannot update an installed app, only remove it and start again.
 
 ## Working on it
 
 ```sh
-npm run dev               # http://localhost:5180/both shows TV and phone, and refreshes on every save. Pretend provider: localhost:5181, login nan / biscuits
-./dev-vpn.sh              # the same, with everything going out through a VPN (needs Docker, see the top of the file)
-npm test                  # logic
+npm run dev               # http://localhost:5180, refreshes on every save. Pretend provider: localhost:5181, login nan / biscuits
+./dev-vpn.sh              # the same, with everything going out through a VPN (see the top of the file)
+npm test                  # names, regions, listings and the provider
 test/media.sh             # makes test clips, once
-test/ui.sh                # walks through the app in a browser
+test/ui.sh                # uses the whole app with remote keys, in a browser
 test/tv.sh                # installs the debug app on an Android TV emulator and uses the remote
 ```
 
-`src/` and `web/` are the whole app (`home.jsx`, `guide.jsx`, `screens.jsx` and `player.jsx` are the pages) and are shared by every device. `android/`, `ios/` and `lg/` are thin shells that play the video and make the provider calls. `src/device.js` is the only shared file that knows which one it is in. `dev.mjs` is for development only: never put it on the internet.
-
-Nan is drawn by code, in `art/`.
+- `src/tv.js` is the telly: it keeps playing whichever screen is on top. `telly.jsx` is live TV, `guide.jsx` the guide, `browse.jsx` Movies and Series, `player.jsx` a film or episode, `screens.jsx` the rest.
+- `src/names.js` and `src/regions.js` make sense of provider labels, `src/listings.js` reads the public guides, and `src/service.js` puts them together.
+- `android/` is a thin shell that plays the video with ExoPlayer and makes the network calls. `src/device.js` is the only file that knows it is there.
+- `dev.mjs` is for development only: never put it on the internet.
 
 ## Thanks
 
-[Preact](https://preactjs.com) (MIT), [AndroidX Media3](https://github.com/androidx/media) (Apache 2.0), [VLCKit](https://code.videolan.org/videolan/VLCKit) on iPhone and iPad (LGPL 2.1), and the [Figtree](https://fonts.google.com/specimen/Figtree) and [Lilita One](https://fonts.google.com/specimen/Lilita+One) fonts (OFL, licences in `web/`).
+[Preact](https://preactjs.com) and [fflate](https://github.com/101arrowz/fflate) (MIT), [AndroidX Media3](https://github.com/androidx/media) and, on the development page, [mpegts.js](https://github.com/xqq/mpegts.js) (Apache 2.0), and the [Figtree](https://fonts.google.com/specimen/Figtree) font (OFL, see `web/figtree-OFL.txt`).
 
 Nan's Telly itself is [MIT](LICENSE).

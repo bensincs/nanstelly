@@ -14,7 +14,7 @@ import java.util.Collections;
 final class Fetch {
     /** Reserved by Android for exactly this; it never resolves on the internet. */
     static final String HOME = "https://appassets.androidplatform.net/";
-    static final String AGENT = "NansTelly/0.1 (Android)";
+    static final String AGENT = "NansTelly/0.2 (Android)";
 
     static WebResourceResponse answer(AssetManager files, WebResourceRequest request) {
         Uri u = request.getUrl();

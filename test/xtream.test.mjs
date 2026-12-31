@@ -21,7 +21,7 @@ test('search finds names and leaves out hidden groups', async () => {
 });
 test('guide, films and series read properly', async () => {
   assert.equal((await x.guide(1))[1].title, 'Café Society'); assert.deepEqual(await x.guide(3), []); assert.equal((await x.film(9000)).year, '1998');
-  const s = await x.series(500); assert.deepEqual(s.seasons.map((q) => q.episodes.map((e) => e.name)), [['New Neighbours', 'The Wheelie Bin'], ['The Return of Maureen']]); assert.deepEqual((await x.series(501)).seasons, []);
+  const s = await x.series(500); assert.deepEqual(s.seasons.map((q) => q.episodes.map((e) => e.name)), [['Net Curtains - S01E01 - New Neighbours', 'The Wheelie Bin'], ['The Return of Maureen']]); assert.deepEqual((await x.series(501)).seasons, []);
 });
 test('rude names are spotted without blaming innocent ones', () => { for (const n of ['XXX | VIP', 'FOR ADULTS', '18+', 'Adult']) assert(adult(n), n); for (const n of ['Adulting 101', 'Sussex', 'Top 180', 'Essex']) assert(!adult(n), n); });
 test('only the provider is ever contacted', () => { assert(asked.length && asked.every((o) => o === url)); assert(log.length); });

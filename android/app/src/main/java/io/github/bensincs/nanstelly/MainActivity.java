@@ -83,6 +83,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void keyboard() { runOnUiThread(() -> { if (!web.hasFocus()) web.requestFocus(); ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(web, InputMethodManager.SHOW_IMPLICIT); }); }
         @JavascriptInterface public void hideKeyboard() { runOnUiThread(() -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(), 0)); }
         @JavascriptInterface public void open(String url, double start, boolean live) { runOnUiThread(() -> { full(true); player.open(url, start, live); }); }
+        /** Puts the picture in part of the screen, given as fractions of it. The stream is not touched. */
+        @JavascriptInterface public void place(double x, double y, double w, double h) { runOnUiThread(() -> {
+            boolean all = w >= 1 && h >= 1; int W = web.getWidth(), H = web.getHeight(); FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(all ? -1 : (int) Math.round(w * W), all ? -1 : (int) Math.round(h * H));
+            if (!all) { p.leftMargin = (int) Math.round(x * W); p.topMargin = (int) Math.round(y * H); } player.view.setLayoutParams(p);
+        }); }
         @JavascriptInterface public void close() { runOnUiThread(() -> { player.close(); full(false); }); }
         @JavascriptInterface public void play() { runOnUiThread(() -> player.exo.play()); }
         @JavascriptInterface public void pause() { runOnUiThread(() -> player.exo.pause()); }
