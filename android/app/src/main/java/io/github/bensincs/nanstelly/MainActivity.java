@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void close() { runOnUiThread(() -> { player.close(); full(false); }); }
         @JavascriptInterface public void play() { runOnUiThread(() -> player.exo.play()); }
         @JavascriptInterface public void pause() { runOnUiThread(() -> player.exo.pause()); }
+        @JavascriptInterface public void match(boolean on) { runOnUiThread(() -> player.match(on)); }
         @JavascriptInterface public void seek(double t) { runOnUiThread(() -> player.exo.seekTo((long) (t * 1000))); }
         @JavascriptInterface public void track(String type, String id) { runOnUiThread(() -> player.track(type, id)); }
         /** Lets phones in with this key and gives the address to show them, or with no key shuts the door. */

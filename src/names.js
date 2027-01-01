@@ -2,8 +2,18 @@
 import { plain, remembered, withoutRegion } from './regions.js';
 const MARKS = /\b(8K|4K|UHD|FHD|HD|SD|HEVC|H\.?26[45]|RAW|VIP|HQ|LQ|BK|SAT|DIRECT|[56]0 ?FPS|\d{3,4}P|BACKUP|ALT|DOLBY(?: AUDIO| VISION)?|DV|HDR)\b/gi;
 export const quality = remembered((raw) => { const s = plain(raw).toUpperCase(); return /\b(8K|4K|UHD|2160P)\b/.test(s) ? '4K' : /\b(FHD|1080P)\b/.test(s) ? 'Full HD' : /\bHD\b|720P/.test(s) ? 'HD' : /\b(SD|LQ)\b/.test(s) ? 'SD' : ''; });
-/** Which version to try first. Full HD plays everywhere; 4K and HEVC often do not. */
-export const rank = remembered((raw) => ({ 'Full HD': 5, HD: 4, '': 3, '4K': 2, SD: 1 }[quality(raw)] - (/HEVC|H\.?265/i.test(raw) ? 2.5 : 0) - (/RAW|BACKUP|ALT\b/i.test(plain(raw)) ? 1 : 0)));
+/** Which version to try first. RAW is the broadcast as it was sent, often twice as smooth as the rest. On live channels "HD" is usually 720p and "4K" is usually 1080p; versions really 3840 across say so, and are left for those who want them. */
+export const rank = remembered((raw) => { const s = plain(raw).toUpperCase(), q = quality(raw); return (/\bRAW\b/.test(s) && q !== 'SD' && !/3840|UHD|8K/.test(s) ? 6 : q === '4K' ? /3840|UHD|8K/.test(s) ? 2 : 4.5 : { 'Full HD': 5, HD: 4, '': 3, SD: 1 }[q]) + (/[56]0 ?FPS/.test(s) ? .5 : 0) - (/HEVC|H\.?265/.test(s) ? 2.5 : 0) - (/BACKUP|ALT\b/.test(s) ? 1 : 0); });
+/** For a film or a box set there is nothing live about it: ordinary first, real 4K for those who ask, and AVI, which is old and often jerky, last. */
+export const filmRank = (raw, ext) => ({ '4K': 2, 'Full HD': 5, HD: 4, '': 3, SD: 1 }[quality(raw)]) + (/BLU-?RAY/i.test(raw) ? .5 : 0) - (/HEVC|H\.?265/i.test(raw) ? 1 : 0) - (/avi|flv|wmv/i.test(ext || '') ? 3 : 0);
+const FROM = { EN: 'English', NF: 'Netflix', AMZ: 'Amazon', 'D+': 'Disney+', 'A+': 'Apple TV+', TOP: 'Blu-ray', PCOK: 'Peacock', 'P+': 'Paramount+', MAX: 'HBO Max', HBO: 'HBO', HULU: 'Hulu', NOW: 'NOW', VIP: 'VIP', UK: 'UK', SKY: 'Sky', US: 'US', AR: 'Arabic', DE: 'German', FR: 'French', ES: 'Spanish', IT: 'Italian', NL: 'Dutch', PL: 'Polish', PT: 'Portuguese', GR: 'Greek', SC: 'Nordic', SE: 'Swedish', DK: 'Danish', NO: 'Norwegian', FI: 'Finnish', TR: 'Turkish', RO: 'Romanian', IE: 'Ireland', IRL: 'Ireland' };
+/** What to call one version among several: "4K, Apple TV+", "RAW, NOW". live: a channel. */
+export function versionName(raw, live) {
+  const s = plain(raw).toUpperCase(), m = /^\s*((?:[A-Z0-9+]{1,5}-)*[A-Z0-9+]{1,5})\s*[-–|:]/.exec(s), from = (m ? m[1].split('-') : []).map((w) => FROM[w]).filter(Boolean), q = quality(raw);
+  const what = live && /\bRAW\b/.test(s) ? (q && q !== 'HD' ? q + ' RAW' : 'RAW') : q === '4K' && live && !/3840|UHD|8K/.test(s) ? '4K label' : q; return [what.replace('4K label', '4K') || live && 'Standard', /HEVC|H\.?265/.test(s) && 'HEVC', /\bHDR\b/.test(s) && 'HDR', /\b(DV|VISION)\b/.test(s) && 'Dolby Vision', /[56]0 ?FPS/.test(s) && /([56]0) ?FPS/.exec(s)[1] + 'fps', /MULTI/.test(s) && 'several languages', ...from.slice(0, 2)].filter((w, n, a) => w && a.indexOf(w) === n).join(', ') || 'Standard';
+}
+/** The same for every spelling of a title, so versions of one film can be recognised wherever they are filed. */
+export const titleKey = (name) => plain(name).toLowerCase().replace(/^\d{1,3}\.\s+/, '').replace(/&/g, 'and').replace(/\((us|uk|gb|au|ca|ie)\)/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 export const divider = (raw) => /#{2,}|={2,}|\*{3,}|-{4,}|_{3,}|^[^\p{L}\p{N}]*$/u.test(String(raw).normalize('NFKC'));
 /** Providers file film loops, events and even movies among the channels. These say so in the name. */
 export const loop = (raw) => /24\s*[\/x-]\s*7|\b(PPV|REPLAYS?|SKY STORE|SERIES|REALITY SHOW|MIX DOCS|MC VIDEO|CHRISTMAS|RELAX|RADIO LIVE|CINE PRO|VOD|BOX ?SETS?|EVENTS?|NETFLIX|AMAZON PRIME|PRIME VIDEO|PRIME(?= RAW)|DISNEY ?\+|HULU|HBO MAX|PARAMOUNT ?\+|APPLE TV)(?![A-Z])/i.test(plain(raw).replace(/MAIN EVENTS?/i, ''));

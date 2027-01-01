@@ -26,3 +26,8 @@ test('guide, films and series read properly', async () => {
 test('rude names are spotted without blaming innocent ones', () => { for (const n of ['XXX | VIP', 'FOR ADULTS', '18+', 'Adult']) assert(adult(n), n); for (const n of ['Adulting 101', 'Sussex', 'Top 180', 'Essex']) assert(!adult(n), n); });
 test('only the provider is ever contacted', () => { assert(asked.length && asked.every((o) => o === url)); assert(log.length); });
 test('odd base64 is shown as it came', () => assert.equal(unbase64('Not base64!'), 'Not base64!'));
+test('a busy provider is asked again, a few things at a time, and never taken at its word', async () => {
+  const { connect } = await import('../src/xtream.js'); let n = 0, now = 0, most = 0; const say = (v) => new Response(JSON.stringify(v)), films = [{ stream_id: 1, name: 'A Film' }];
+  const x = connect({ server: 'http://x', user: 'u', pass: 'p' }, async (u) => { now++; most = Math.max(most, now); await new Promise((r) => setTimeout(r, 5)); now--; if (/category_id=busy/.test(u)) return say(++n < 3 ? n === 1 ? [] : { user_info: { auth: 0 } } : films); if (/category_id=shut/.test(u)) return say({ user_info: { auth: 0 } }); return say(/category_id=none/.test(u) ? [] : films); }, undefined, 1);
+  assert.equal((await x.items('film', 'busy')).length, 1); await assert.rejects(x.items('film', 'shut'), { kind: 'server' }); assert.deepEqual(await x.items('film', 'none'), []); await Promise.all(Array.from({ length: 12 }, (_, i) => x.items('film', String(i)))); assert.equal(most, 3);
+});

@@ -15,7 +15,7 @@ test('every spelling of a channel is one channel', () => {
   assert.deepEqual(title('EN - The Biscuit Heist (1998) 4K'), { name: 'The Biscuit Heist', year: '1998' }); assert.deepEqual(title('1917'), { name: '1917', year: '' }); assert.deepEqual(title('Blade Runner 2049 (2017)'), { name: 'Blade Runner 2049', year: '2017' });
   assert.equal(title('EN - EN - Sunderland').name, 'Sunderland'); assert.equal(title('EN-DO - Tulsa King (2022) (US)').name, 'Tulsa King');
   assert.deepEqual(title('NF - Revenge (2026)'), { name: 'Revenge', year: '2026' }); assert.deepEqual(title('EN - Harry Potter (2026) (US)'), { name: 'Harry Potter', year: '2026' }); assert.equal(title('WALL - E').name, 'WALL - E');
-  assert.equal(quality('X UHD'), '4K'); assert(rank('A FHD') > rank('A HD') && rank('A HD') > rank('A 4K')); assert(divider('#### UK ####')); assert(!divider('E!'));
+  assert.equal(quality('X UHD'), '4K'); assert(rank('A RAW') > rank('A FHD') && rank('A FHD') > rank('A 4K') && rank('A 4K') > rank('A HD') && rank('A HD') > rank('A UHD 3840P') && rank('A HD') > rank('A HD HEVC') && rank('A SD RAW') < rank('A HD')); assert(divider('#### UK ####')); assert(!divider('E!'));
 });
 test('local stations are known by their call sign', async () => {
   const { station } = await import('../src/stations.js'), is = (raw, call, name) => assert.deepEqual(station(raw), call ? { call, name } : null, raw);
@@ -88,4 +88,8 @@ test('a newer version is spotted, and only a proper release counts', async () =>
 });
 test('the sleep timer warns, then stops', async () => {
   const { sleep } = await import('../src/sleep.js'), t = Date.now(); sleep.set(t + 30 * 6e4); assert.equal(sleep.left(t), '30 min'); sleep.look(t + 28 * 6e4); assert(!sleep.warned); sleep.look(t + 29.5 * 6e4); assert(sleep.warned && !sleep.asleep); sleep.look(t + 30 * 6e4); assert(sleep.asleep && !sleep.at); sleep.wake(); assert(!sleep.asleep); assert.equal(sleep.left(), '');
+});
+test('versions are named so they can be told apart, and old files go last', async () => {
+  const { filmRank, titleKey, versionName } = await import('../src/names.js'); assert.equal(versionName('4K-A+ - Slow Horses (2022)'), '4K, Apple TV+'); assert.equal(versionName('NF - The Matrix'), 'Netflix'); assert.equal(versionName('VIP: TNT SPORTS 1 RAW 50 FPS', true), 'RAW, 50fps, VIP'); assert.equal(versionName('UK: DAVE', true), 'Standard, UK');
+  assert.equal(titleKey('16. The Matrix'), titleKey('The Matrix')); assert.notEqual(titleKey('The Matrix Reloaded'), titleKey('The Matrix')); assert(filmRank('EN - X', 'mkv') > filmRank('4K-EN - X', 'mkv') && filmRank('4K-EN - X', 'mkv') > filmRank('EN - X', 'avi'));
 });

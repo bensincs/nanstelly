@@ -1,6 +1,6 @@
 // The telly itself. It keeps playing whichever screen is on top of it; screens only decide where the picture goes.
 import { hlsFirst, video } from './device.js';
-import { good, recent, settings } from './store.js';
+import { good, pictures, recent, settings } from './store.js';
 import { x } from './service.js';
 const heard = new Set(); let timer = 0, calm = 0, turn = 0, keep = 0, stall = 0;
 /** Sound and subtitles in the language you last picked, or your own. */
@@ -27,14 +27,17 @@ export const tv = {
   /** quiet: a channel that would not play is tried again by itself now and then, without disturbing what the screen says until it works. Often it is only the Wi-Fi that was slower to start than the telly. */
   start(wait = 0, quiet = false) {
     const me = ++turn, c = this.item; if (!c || !x) return; clearTimeout(timer); clearTimeout(calm); clearTimeout(keep); clearTimeout(stall); this.held = false; this.playing = null; if (!quiet) this.state = 'waiting'; this.tracks = { audio: [], subs: [] }; this.tell(); if (wait) video.close();
-    const last = good.get(c), first = this.version || (c.versions || []).some((v) => v.id === last) && last, urls = x.addresses(first ? Object.assign({}, c, { id: first }) : c, hlsFirst); let k = 0, tries = 0, asked = false;
+    const last = good.get(c), first = this.version || (c.versions || []).some((v) => v.id === last) && last, urls = x.addresses(first ? Object.assign({}, c, { id: first }) : c, hlsFirst); let k = 0, tries = 0, asked = false, stalls = []; const idOf = (url) => { const m = /([^/]+)\.\w+$/.exec(url); return m ? decodeURIComponent(m[1]) : ''; }; this.picture = null;
+    // A version that keeps stopping is too much for this TV or its connection. Unless you chose it, the next one is given a go.
+    const struggling = () => { const now = Date.now(), at = idOf(urls[k % urls.length]), n = urls.findIndex((u, j) => j > k % urls.length && idOf(u) !== at); stalls = stalls.filter((t) => now - t < 150e3).concat(now); if (stalls.length < 3 || this.version || n < 0) return false; pictures.set(at, Object.assign({ w: 0, h: 0, fps: 0 }, pictures.get(at), { bad: true, at: now })); stalls = []; k = n; clearTimeout(keep); timer = setTimeout(open, 100); return true; };
     // One that connects and then sends nothing would otherwise spin for ever.
     const watchdog = () => { clearTimeout(stall); stall = setTimeout(() => { if (me === turn && this.state !== 'playing') trouble(); }, 20e3); }, open = () => { if (me === turn) { video.open(urls[k % urls.length], 0, true); watchdog(); } };
     // A dropped channel usually comes straight back: try the other format, then the other versions, waiting a little longer each time.
     const trouble = () => { clearTimeout(timer); clearTimeout(calm); clearTimeout(stall); clearTimeout(keep); k++; tries++; if (quiet || tries >= Math.max(6, urls.length)) { video.close(); this.state = 'broken'; this.tell(); timer = setTimeout(() => { if (me === turn) this.start(0, true); }, Math.min(120e3, 15e3 * ++this.sulks)); return; } this.state = 'waiting'; this.tell(); timer = setTimeout(open, tries < 2 ? 200 : Math.min(5000, 500 * tries)); };
     timer = setTimeout(() => { if (me !== turn) return; video.listen((e) => {
       if (me !== turn) return;
-      if (e.type === 'state') { if (quiet && e.state !== 'playing') return; if (quiet) { quiet = false; tries = 0; } this.state = e.state; if (e.state === 'waiting') watchdog(); if (e.state === 'playing') { clearTimeout(stall); this.sulks = 0; const url = urls[k % urls.length]; clearTimeout(calm); calm = setTimeout(() => { tries = 0; }, 20e3); clearTimeout(keep); keep = setTimeout(() => { if (me === turn) { this.settled = true; recent.add(c); const id = /([^/]+)\.\w+$/.exec(url); if (id) { this.playing = decodeURIComponent(id[1]); good.set(c, this.playing); this.tell(); } } }, 3000); } if (e.state === 'paused') video.play(); this.tell(); }
+      if (e.type === 'state') { if (quiet && e.state !== 'playing') return; if (quiet) { quiet = false; tries = 0; } const ran = this.state === 'playing' && this.playing; this.state = e.state; if (e.state === 'waiting') { watchdog(); if (ran && struggling()) { this.tell(); return; } } if (e.state === 'playing') { clearTimeout(stall); this.sulks = 0; const url = urls[k % urls.length]; clearTimeout(calm); calm = setTimeout(() => { tries = 0; }, 20e3); clearTimeout(keep); keep = setTimeout(() => { if (me === turn) { this.settled = true; recent.add(c); this.playing = idOf(url); good.set(c, this.playing); this.tell(); } }, 3000); } if (e.state === 'paused') video.play(); this.tell(); }
+      else if (e.type === 'picture') { this.picture = e; if (e.h) pictures.set(idOf(urls[k % urls.length]), { w: e.w, h: e.h, fps: Math.round(e.fps * 100) / 100, bad: e.shown > 400 && e.dropped > e.shown * .15 }); }
       else if (e.type === 'tracks') { if (!asked && (e.audio || []).length) { asked = true; prefer(e); } this.tracks = { audio: e.audio || [], subs: e.subs || [] }; this.tell(); } else if (e.type === 'error' || e.type === 'ended') trouble();
     }); open(); }, wait);
   },

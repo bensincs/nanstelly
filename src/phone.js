@@ -28,7 +28,7 @@ export function usePhone(app) {
   const now = useRef(app), lists = useRef(new Map()), finds = useRef([]); now.current = app;
   useEffect(() => {
     const row = (i) => { const g = known(i), t = Date.now(), p = onAir(g, t), q = g && g.find((s) => s.from > t); return { key: i.key, num: i.num || '', name: i.name, icon: safe(i.icon, now.current.login), plate: dark(i.icon), liked: loved.has(i), now: slot(p), next: slot(q) }; };
-    const list = async (tab) => { const c = lists.current, had = c.get(tab); if (had && Date.now() - had.at < 30e3 && tab !== 'loved') return had.l; const l = await listFor(tab); if (c.size > 6) c.clear(); c.set(tab, { at: Date.now(), l }); return l; };
+    const list = async (tab) => { const c = lists.current, had = c.get(tab); if (had && Date.now() - had.at < 30e3 && tab !== 'loved') return had.l; const l = await listFor(tab); if (!l.length) return l; if (c.size > 6) c.clear(); c.set(tab, { at: Date.now(), l }); return l; };
     const find = async (a) => { const l = await list(a.tab || 'all'), n = l.findIndex((i) => i.key === a.key); return [l, n]; };
     const state = () => {
       const a = now.current, e = box(), f = film.now, i = tv.item, out = { signed: !!a.login, ready: a.ready, asleep: sleep.asleep, sleep: sleep.left(), typing: e && { label: e.getAttribute('aria-label') || (e.parentElement.querySelector('span') || {}).textContent || 'Type here', secret: e.type === 'password', text: e.type === 'password' ? '' : e.value } };
