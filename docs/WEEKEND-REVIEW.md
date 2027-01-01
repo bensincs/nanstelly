@@ -142,8 +142,11 @@ The second 20 are planned from what the first 20 turn up.
 
 ## Still to check or decide
 
-- None of this has run on a real Fire TV or a real LG TV. It has run on the Android TV emulator and in LG-era browsers.
+- It has since run on a real Fire TV, which showed it was slow; see below. It has not run on a real LG TV.
 - About 30% of UK and Irish rows have no listings. Most are closed channels, karaoke, local radio or Red Button, which no public guide covers.
-- PPV takes about half a second to open on a processor as slow as a Fire TV stick's.
+- PPV took about half a second to open on a slowed-down copy. It has not been timed since the speed work.
 - The version number has not been changed. Merging this does not release it.
 
+## Afterwards: speed
+
+Measured on a real Fire TV. Moving down the guide took about 150ms a press and now takes about 45ms; held down, about 115ms and now about 33ms. The causes were a slow built-in way of writing the time, redrawing every row on every press, posters ten times bigger than they are shown, and sorting the channel list in one long go. Movies and start-up were improved too, but timed only on a slowed-down copy.
