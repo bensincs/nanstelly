@@ -5,7 +5,7 @@ if (keys && file("$keys/keystore.properties").exists()) file("$keys/keystore.pro
 android {
     namespace 'io.github.bensincs.nanstelly'
     compileSdk 35
-    defaultConfig { applicationId 'io.github.bensincs.nanstelly'; minSdk 22; targetSdk 34; versionCode 9; versionName '0.6.1' }   // raise both for every release
+    defaultConfig { applicationId 'io.github.bensincs.nanstelly'; minSdk 22; targetSdk 34; versionCode 10; versionName '0.7.0' }   // raise both for every release
     signingConfigs { if (signing.password) release { storeFile file("$keys/nans-telly.jks"); storePassword signing.password; keyAlias 'nans-telly'; keyPassword signing.password } }
     buildTypes { release { if (signing.password) signingConfig signingConfigs.release; debuggable System.getenv('PROFILE') == '1' } }   // PROFILE=1: same signature, but Chrome's tools can look inside
     sourceSets { main { assets.srcDirs = ['../../dist'] } }

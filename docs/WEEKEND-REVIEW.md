@@ -145,7 +145,7 @@ The second 20 are planned from what the first 20 turn up.
 - It has since run on a real Fire TV, which showed it was slow; see below. It has not run on a real LG TV.
 - About 30% of UK and Irish rows have no listings. Most are closed channels, karaoke, local radio or Red Button, which no public guide covers.
 - PPV took about half a second to open on a slowed-down copy. It has not been timed since the speed work.
-- The version number has not been changed. Merging this does not release it.
+- Released as 0.7.0.
 
 ## Afterwards: speed
 
