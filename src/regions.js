@@ -23,7 +23,9 @@ const ENGLISH = ['UK', 'IE', 'US', 'CA', 'AU', 'NZ']; CODES.EN = CODES.ENG = WOR
 // Words as well as codes, so these only count next to a separator: "IT | Cinema", never "It Movies".
 const SHY = /^(IT|IN|NO|IS|AM|SU|HT|AT|BE|SO|ID|AL|MY|CO|LA|CAN|DEN|FIN|POL|ROM|YU|EX|PE|SP)$/;
 const EXTRA = /^(VIP|VOD|LIVE|TV|SERIES|SERIE|MOVIES?|FILMS?|8K|4K|UHD|FHD|HD|SD|24|7|H265|HEVC|RAW|NEW|TOP|PPV)$/;
-export const plain = (s) => String(s || '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Keeps the answers to a slow question about a name: the same few thousand come round again and again. */
+export const remembered = (f, max = 20000) => { const had = new Map(); return (s, more) => { const k = more ? '1' + s : s; let v = had.get(k); if (v === undefined) { if (had.size > max) had.clear(); had.set(k, v = f(s, more)); } return v; }; };
+export const plain = remembered((s) => String(s || '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), 40000);
 // A name written in another alphabet says where it is from without a code.
 const SCRIPTS = [[/[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufefc]/, ['AR']], [/[\u0590-\u05ff]/, ['IL']], [/[\u0386-\u03ce]/, ['GR']], [/[\u0400-\u04ff]/, ['RU']], [/[\u0900-\u0dff]/, ['IN']], [/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af\u0e00-\u0e7f]/, ['ASIA']]];
 /** The regions a label belongs to, or null when it does not say. */

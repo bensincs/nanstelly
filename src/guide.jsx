@@ -1,6 +1,6 @@
 // The TV guide: channels down the side, time along the top, two days ahead.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Bar, Icon, Logo, Long, Notice, Spinner, clock, day, onAir, useBook, useGuide, useHold, useLoad, useNow, useStore } from './ui.jsx';
+import { Bar, Icon, Logo, Long, Notice, Spinner, clock, day, onAir, only, useBook, useGuide, useHold, useLoad, useNow, useStore } from './ui.jsx';
 import { book, groups, line, rawChannels, topic, TOPICS, zones } from './service.js';
 import { due, hidden, loved, settings } from './store.js';
 import { land, landFirst, onBack, onKey } from './remote.js';
@@ -11,19 +11,19 @@ function blocks(g, a, b) {
   const out = []; let t = a; if (g) for (const p of g) { if (p.to <= t || p.from >= b) continue; if (p.from > t + 60e3 && (out.length || p.from > Date.now())) out.push({ from: t, to: p.from, none: true }); out.push(p); t = p.to; }
   if (t < b) out.push({ from: t, to: b, none: true, wait: !g }); return out;
 }
-function Line({ item, n, playing, from, first, look, watch, more }) {
-  const g = useGuide(item), hold = useHold(() => more(item, onAir(g))), row = useRef(), t = Date.now(), end = from + SPAN, bs = blocks(g, from, end);
+const Line = only(({ item, n, num, playing, from, first, liked, bells, look, watch, more }) => {
+  const g = useGuide(item), hold = useHold(() => more(item, onAir(g), n)), row = useRef(), t = Date.now(), end = from + SPAN, bs = blocks(g, from, end);
   const show = (p) => look({ item, p }); const mark = g ? g.length + '/' + (g[0] ? g[0].from : 0) : '';
   useEffect(() => { const e = document.activeElement; if (row.current.contains(e) && e.dataset.from) show(bs.find((p) => p.from === +e.dataset.from) || bs[0]); }, [mark, from]);
-  return <div class={'line' + (playing ? ' playing' : '')} ref={hold} data-line={n} data-first={first ? 1 : 0} data-name={item.name}><div class="chan" onClick={() => watch(n)}><span class="num">{item.num}</span><Logo item={item} /><b>{item.name}</b>{loved.has(item) && <Icon n="check" />}</div>
-    <div class="when" ref={row}>{bs.map((p, i) => { const a = i ? Math.max(0, (p.from - from) / SPAN * 100) : 0, b = Math.min(100, (p.to - from) / SPAN * 100), now = p.from <= t && p.to > t, f = ((t - from) / SPAN * 100 - a) / (b - a); return <button key={i ? p.from : 'first'} class={'f prog' + (now ? ' now' : '') + (p.none ? ' none' : '') + (p.from < from ? ' cut' : '')} data-from={p.from} data-to={p.to} style={{ left: a + '%', width: `calc(${b - a}% - .22rem)` }} aria-label={`${item.name}: ${p.none ? 'no listing' : p.title + ', ' + clock(p.from)}`} onFocus={() => show(p)} onClick={() => p.none || p.from <= t ? watch(n) : more(item, p)}>{now && f >= 0 && f <= 1 && <i style={{ left: `calc(${f * 100}% + ${f * .22}rem)` }} />}{p.from > t && !p.none && due.has(item, p) && <Icon n="bell" />}<span><b>{b - a < 4 ? '' : p.none ? p.wait ? '' : item.event ? '' : item.listed ? 'No listing' : 'No listings available' : p.title}</b>{!p.none && b - a > 14 && <small>{clock(p.from)}{p.sub && ` · ${p.sub}`}</small>}</span></button>; })}</div></div>;
-}
+  return <div class={'line' + (playing ? ' playing' : '')} ref={hold} data-line={n} data-first={first ? 1 : 0} data-name={item.name}><div class="chan" onClick={() => watch(n)}><span class="num">{num}</span><Logo item={item} /><b>{item.name}</b>{liked && <Icon n="check" />}</div>
+    <div class="when" ref={row}>{bs.map((p, i) => { const a = i ? Math.max(0, (p.from - from) / SPAN * 100) : 0, b = Math.min(100, (p.to - from) / SPAN * 100), now = p.from <= t && p.to > t, f = ((t - from) / SPAN * 100 - a) / (b - a); return <button key={i ? p.from : 'first'} class={'f prog' + (now ? ' now' : '') + (p.none ? ' none' : '') + (p.from < from ? ' cut' : '')} data-from={p.from} data-to={p.to} style={{ left: a + '%', width: `calc(${b - a}% - .22rem)` }} aria-label={`${item.name}: ${p.none ? 'no listing' : p.title + ', ' + clock(p.from)}`} onFocus={() => show(p)} onClick={() => p.none || p.from <= Date.now() ? watch(n) : more(item, p, n)}>{now && f >= 0 && f <= 1 && <i style={{ left: `calc(${f * 100}% + ${f * .22}rem)` }} />}{p.from > t && !p.none && bells.includes('/' + p.from) && <Icon n="bell" />}<span><b>{b - a < 4 ? '' : p.none ? p.wait ? '' : item.event ? '' : item.listed ? 'No listing' : 'No listings available' : p.title}</b>{!p.none && b - a > 14 && <small>{clock(p.from)}{p.sub && ` · ${p.sub}`}</small>}</span></button>; })}</div></div>;
+}, ['item', 'n', 'num', 'playing', 'from', 'first', 'liked', 'bells', 'minute']);
 function Info({ first, tell, of }) {
   const t = useNow(), [got, set] = useState(null); tell.current = set; const at = got && got.of === of ? got : null, i = at ? at.item : first, g = useGuide(at ? null : first), p = at ? !at.p.none ? at.p : null : onAir(g, t), live = p && p.from <= t && p.to > t;
   return <header class="info"><div><h1>{p ? p.soon || p.title : i.name}</h1><p class="facts"><span>{i.num} {i.name}</span>{p ? <><span>{p.soon ? p.about.replace(/\.$/, '') : p.always ? 'On all day' : `${live ? 'On now' : day(p.from)}, ${clock(p.from)} – ${clock(p.to)}`}</span>{p.cat && !p.always && !p.soon && <span>{p.cat}</span>}</> : at && !at.p.wait ? <span>No listing for this time</span> : null}</p>{live && !p.always && !p.soon && <Bar from={p.from} to={p.to} at={t} />}<p class="plot">{p && (p.sub ? p.sub + '. ' : '') + (p.soon ? '' : p.about)}</p></div></header>;
 }
 function Grid({ items, group, watch, more, watched, playing }) {
-  const t = useNow(), base = half(t), [off, shift] = useState(0), from = base + off, look = useRef(() => {}), box = useRef(), go = useRef(), st = useRef(); st.current = { off, base, from, count: items.length }; useStore();
+  const t = useNow(), base = half(t), [off, shift] = useState(0), from = base + off, look = useRef(() => {}), box = useRef(), go = useRef(), st = useRef(), act = useRef({}), can = useRef({ look: (v) => look.current(Object.assign(v, { of: act.current.group })), watch: (n) => act.current.watch(n), more: (c, r, n) => act.current.more(c, r, () => act.current.watch(n)) }).current; act.current = { group, watch, more }; st.current = { off, base, from, count: items.length }; useStore();
   useEffect(() => { const e = box.current, f = (x) => { const d = x.detail, c = st.current, to = d.dir === 'right' ? d.to + 1 : d.from - 1, want = Math.max(0, Math.min(MAX, half(to) - c.base - (d.dir === 'right' ? HALF : SPAN - HALF * 2))); if (d.dir === 'left' && c.off === 0 || want === c.off) return; go.current = { n: d.n, to: Math.max(to, c.base + 1) }; shift(want); }; e.addEventListener('page', f); return () => e.removeEventListener('page', f); }, []);
   useLayoutEffect(() => { const w = go.current; go.current = null; if (!w) return; const all = Array.from(box.current.querySelectorAll(`[data-line="${w.n}"] .f`)); land(all.find((e) => +e.dataset.from <= w.to && +e.dataset.to > w.to) || all[0]); }, [off]);
   useEffect(() => onBack(() => { if (!box.current.contains(document.activeElement) || document.querySelector('.layer') || !st.current.off) return false; const l = document.activeElement.closest('[data-line]'); go.current = { n: l ? +l.dataset.line : 0, to: Date.now() }; shift(0); return true; }), []);
@@ -34,10 +34,11 @@ function Grid({ items, group, watch, more, watched, playing }) {
     const want = k === 'playpause' ? 0 : Math.max(0, Math.min(MAX, c.off + (k === 'ff' ? 48 : -48) * HALF)); if (want === c.off) return true; go.current = { n, to: want ? Math.max(c.base + want + 6e4, (k === 'ff' ? c.from + 48 * HALF : c.from - 48 * HALF) + 6e4) : Date.now() }; shift(want); return true;
   }), []);
   useEffect(() => { shift(0); }, [group]);
+  const bells = due.all(), minute = Math.floor(t / 6e4);
   const line0 = (t - from) / SPAN * 100;
   return <div class="grid" ref={box}><Info first={items[Math.max(0, watched || 0)] || items[0]} tell={look} of={group} />
     <div class="times"><b>{day(from)}</b><div class="when">{[0, 1, 2, 3].map((n) => <span key={n} style={{ left: n * 25 + '%' }}>{clock(from + n * HALF)}</span>)}{line0 >= 0 && line0 <= 100 && <i style={{ left: line0 + '%' }} />}</div></div>
-    <Long items={items} height={2.95} label="Channels" at={watched} top={group}>{(q, n) => <Line item={q} n={n} playing={q.key === playing} from={from} first={!off} look={(v) => look.current(Object.assign(v, { of: group }))} watch={watch} more={(c, r) => more(c, r, () => watch(n))} />}</Long></div>;
+    <Long items={items} height={2.95} label="Channels" at={watched} top={group}>{(q, n) => <Line item={q} n={n} num={q.num} playing={q.key === playing} from={from} first={!off} liked={loved.has(q)} bells={bells.length ? bells.filter((d) => d.item.key === q.key).map((d) => '/' + d.p.from).join() : ''} minute={minute} {...can} />}</Long></div>;
 }
 /** From another country, the main guide only takes its actual channels. The rest (local stations, single-show loops) have a tab to themselves. */
 const numbers = new Map();   // a channel's number in All channels is its number everywhere

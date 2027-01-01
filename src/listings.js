@@ -1,6 +1,6 @@
 // Real listings, from free public XMLTV guides (see regions.js). Fetched by this device, straight from there, with nothing about you in the request.
 import { Gunzip } from 'fflate';
-import { get } from './device.js';
+import { get, quiet } from './device.js';
 import { guideName, homely, key, pretty, standIn } from './names.js';
 import { REGIONS, feedsFor, zoneOf } from './regions.js';
 const HOME = () => window.FEEDS || 'https://epgshare01.online/epgshare01/', HOUR = 3600e3, STALE = 10 * HOUR, AHEAD = 50 * HOUR;
@@ -33,7 +33,7 @@ const save = (id, v) => disk().then((d) => { d.transaction('guide', 'readwrite')
 async function download(file, stream) {
   const own = /^https?:/.test(file), url = !own ? HOME() + 'epg_ripper_' + file + '.xml.gz' : window.FEEDS ? HOME() + file.split('/').pop() : file, r = await get(url, { slow: true }); if (!r.ok) throw new Error('guide ' + r.status);
   const x = reader(Date.now() - HOUR, Date.now() + (stream ? 20 * HOUR : AHEAD)), text = new TextDecoder(); let t = Date.now();
-  const take = async (bytes) => { for (let i = 0; i < bytes.length; i += 65536) { x.read(text.decode(bytes.subarray(i, i + 65536), { stream: true })); if (Date.now() - t > 14) { await breathe(); t = Date.now(); } } };   // little and often, so the remote never sticks
+  const take = async (bytes) => { for (let i = 0; i < bytes.length; i += 16384) { x.read(text.decode(bytes.subarray(i, i + 16384), { stream: true })); if (Date.now() - t > 8) { await breathe(); await quiet(); t = Date.now(); } } };   // little and often, so the remote never sticks
   if (!/\.gz$/.test(url)) { if (r.body) { const s = r.body.getReader(); for (;;) { const { done, value } = await s.read(); if (done) break; await take(value); } } else await take(new Uint8Array(await r.arrayBuffer())); }
   else if (typeof DecompressionStream !== 'undefined' && r.body) { const s = r.body.pipeThrough(new DecompressionStream('gzip')).getReader(); for (;;) { const { done, value } = await s.read(); if (done) break; await take(value); } }
   else { const out = [], g = new Gunzip((c) => out.push(c)), all = new Uint8Array(await r.arrayBuffer()); for (let i = 0; i < all.length; i += 32768) { g.push(all.subarray(i, i + 32768), i + 32768 >= all.length); while (out.length) await take(out.shift()); } }
@@ -63,13 +63,14 @@ export const book = {
   async open(regions, fresh) {
     const me = ++this.turn, feeds = feedsFor(regions), same = this.index.size && String(this.regions) === String(regions), have = new Map(), gone = () => me !== this.turn; let bad = 0, swap = false;
     if (!same) { this.regions = regions; this.main = regions.length ? zoneOf(REGIONS.find((r) => regions.includes(r.id)).id) : 'UK'; this.index = new Map(); this.streams = 'off'; this.at = 0; } this.state = feeds.length ? 'loading' : 'off'; this.tell();
-    for (const q of feeds) { const v = await saved(q.f); if (gone()) return; if (v && v.at + AHEAD > Date.now()) { have.set(q.f, v); if (!same && (!q.extra || this.agrees(v, q.zone))) this.add(v, q.extra, q.zone); } }
+    for (const q of feeds) { const v = await saved(q.f); await breathe(); if (gone()) return; if (v && v.at + AHEAD > Date.now()) { have.set(q.f, v); if (!same && (!q.extra || this.agrees(v, q.zone))) this.add(v, q.extra, q.zone); } }
     if (!same) this.sources = new Map(); feeds.forEach((q) => { const v = have.get(q.f); if (!same || v) this.note(q, v); }); if (this.index.size) this.tell();
     // Two at a time, so one slow site never holds up the rest.
     const todo = feeds.filter((q) => fresh || !have.has(q.f) || Date.now() - have.get(q.f).at >= STALE), work = async () => { while (todo.length && !gone()) { const q = todo.shift(), had = have.get(q.f); if (q.extra && this.index.size && this.state === 'loading' && !fresh) { this.state = 'ready'; this.tell(); }
       try { const v = await download(q.f); if (gone()) return; have.set(q.f, v); this.note(q, v); if (had || same) swap = true; else { if (!q.extra || this.agrees(v, q.zone)) this.add(v, q.extra, q.zone); this.tell(); swap = swap || q !== feeds[0]; } } catch (e) { if (gone()) return; if (!q.extra) bad++; this.note(q, had, true); } } };
     await Promise.all([work(), work()]); if (gone()) return;   // then put together again, in order of trust
-    if (swap) { const into = new Map(); this.at = 0; for (const q of feeds) if (have.has(q.f)) { const v = have.get(q.f); if (!q.extra || this.agrees(v, q.zone, into)) this.add(v, q.extra, q.zone, false, into); else this.note(q, null, true); } this.index.forEach((v, k) => { if (k.includes('~')) into.set(k, v); }); this.index = into; }
+    await quiet(); if (gone()) return;
+    if (swap) { const into = new Map(); this.at = 0; for (const q of feeds) if (have.has(q.f)) { await breathe(); await quiet(); if (gone()) return; const v = have.get(q.f); if (!q.extra || this.agrees(v, q.zone, into)) this.add(v, q.extra, q.zone, false, into); else this.note(q, null, true); } this.index.forEach((v, k) => { if (k.includes('~')) into.set(k, v); }); this.index = into; }
     if (feeds.length) { this.state = bad && !this.index.size ? 'failed' : 'ready'; this.tried = Date.now(); this.tell(); }
     if (this.wanted) this.streaming();
   },

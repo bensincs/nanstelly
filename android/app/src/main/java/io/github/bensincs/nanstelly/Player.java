@@ -16,6 +16,7 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -46,6 +47,7 @@ final class Player {
                 // A refusal will not change its mind in a second, and many logins allow one connection. The shared app does the retrying.
                 @Override public long getRetryDelayMsFor(LoadErrorInfo e) { return e.exception instanceof HttpDataSource.InvalidResponseCodeException ? C.TIME_UNSET : super.getRetryDelayMsFor(e); }
             }))
+            .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(15000, 50000, 1000, 2500).build())   // a new channel shows after one second of picture rather than 2.5; if it ever runs dry it waits for more
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true).setHandleAudioBecomingNoisy(true).build();
         view = new PlayerView(c);
         view.setUseController(false); view.setPlayer(exo); view.setFocusable(false); view.setShutterBackgroundColor(android.graphics.Color.BLACK);

@@ -1,10 +1,12 @@
 // Everything the app remembers stays on this device.
-const P = 'nan.', read = (k, d) => { try { return JSON.parse(localStorage.getItem(P + k)) || d; } catch (e) { return d; } };
-const write = (k, v) => { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { /* full or blocked: carry on without */ } };
+// Read from disk once, then kept here: some of these are asked about for every row on screen, and a TV's disk and processor are slow.
+const P = 'nan.', mem = new Map(), read = (k, d) => { if (mem.has(k)) return mem.get(k); let v = d; try { v = JSON.parse(localStorage.getItem(P + k)) || d; } catch (e) { /* unreadable: start afresh */ } mem.set(k, v); return v; };
+const write = (k, v) => { mem.set(k, v); try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { /* full or blocked: carry on without */ } };
+if (typeof addEventListener === 'function') addEventListener('storage', () => mem.clear());   // changed from another window
 const listeners = new Set(), changed = () => listeners.forEach((f) => f());
 export const onChange = (f) => { listeners.add(f); return () => listeners.delete(f); };
 const id = (i) => i.kind + ':' + (i.kind === 'live' && i.key || i.id), slim = ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat, radio }) => ({ kind, id: n, name, icon, ext, show, season, n: ep, key, epg, versions, year, rating, stream, call, cat, radio });
-export const login = { get: () => read('login', null), set: (v) => write('login', v), forget() { ['login', 'loved', 'seen', 'recent', 'settings', 'hidden', 'tones', 'due', 'good'].forEach((k) => localStorage.removeItem(P + k)); changed(); } };
+export const login = { get: () => read('login', null), set: (v) => write('login', v), forget() { ['login', 'loved', 'seen', 'recent', 'settings', 'hidden', 'tones', 'due', 'good'].forEach((k) => localStorage.removeItem(P + k)); mem.clear(); changed(); } };
 /** regions: null until asked, [] for everywhere. */
 export const settings = { get: () => Object.assign({ hideAdult: true, regions: null, unlabelled: true }, read('settings', {})), set: (v) => { write('settings', Object.assign(settings.get(), v)); changed(); } };
 export const loved = { all: () => read('loved', []), has: (i) => read('loved', []).some((x) => id(x) === id(i)), toggle(i) { const a = loved.all(), rest = a.filter((x) => id(x) !== id(i)), on = rest.length === a.length; write('loved', on ? a.concat(slim(i)) : rest); changed(); return on; }, /** The first one is the one you see first. */ first(i) { const a = loved.all(); write('loved', a.filter((x) => id(x) === id(i)).concat(a.filter((x) => id(x) !== id(i)))); changed(); } };

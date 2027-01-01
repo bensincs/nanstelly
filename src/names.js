@@ -1,9 +1,9 @@
 // Turns "UK: BBC ONE FHD ◉" into BBC One, and knows that it is the same channel as "BBC 1 HD".
-import { plain, withoutRegion } from './regions.js';
+import { plain, remembered, withoutRegion } from './regions.js';
 const MARKS = /\b(8K|4K|UHD|FHD|HD|SD|HEVC|H\.?26[45]|RAW|VIP|HQ|LQ|BK|SAT|DIRECT|[56]0 ?FPS|\d{3,4}P|BACKUP|ALT|DOLBY(?: AUDIO| VISION)?|DV|HDR)\b/gi;
-export const quality = (raw) => { const s = plain(raw).toUpperCase(); return /\b(8K|4K|UHD|2160P)\b/.test(s) ? '4K' : /\b(FHD|1080P)\b/.test(s) ? 'Full HD' : /\bHD\b|720P/.test(s) ? 'HD' : /\b(SD|LQ)\b/.test(s) ? 'SD' : ''; };
+export const quality = remembered((raw) => { const s = plain(raw).toUpperCase(); return /\b(8K|4K|UHD|2160P)\b/.test(s) ? '4K' : /\b(FHD|1080P)\b/.test(s) ? 'Full HD' : /\bHD\b|720P/.test(s) ? 'HD' : /\b(SD|LQ)\b/.test(s) ? 'SD' : ''; });
 /** Which version to try first. Full HD plays everywhere; 4K and HEVC often do not. */
-export const rank = (raw) => ({ 'Full HD': 5, HD: 4, '': 3, '4K': 2, SD: 1 }[quality(raw)] - (/HEVC|H\.?265/i.test(raw) ? 2.5 : 0) - (/RAW|BACKUP|ALT\b/i.test(plain(raw)) ? 1 : 0));
+export const rank = remembered((raw) => ({ 'Full HD': 5, HD: 4, '': 3, '4K': 2, SD: 1 }[quality(raw)] - (/HEVC|H\.?265/i.test(raw) ? 2.5 : 0) - (/RAW|BACKUP|ALT\b/i.test(plain(raw)) ? 1 : 0)));
 export const divider = (raw) => /#{2,}|={2,}|\*{3,}|-{4,}|_{3,}|^[^\p{L}\p{N}]*$/u.test(String(raw).normalize('NFKC'));
 /** Providers file film loops, events and even movies among the channels. These say so in the name. */
 export const loop = (raw) => /24\s*[\/x-]\s*7|\b(PPV|REPLAYS?|SKY STORE|SERIES|REALITY SHOW|MIX DOCS|MC VIDEO|CHRISTMAS|RELAX|RADIO LIVE|CINE PRO|VOD|BOX ?SETS?|EVENTS?|NETFLIX|AMAZON PRIME|PRIME VIDEO|PRIME(?= RAW)|DISNEY ?\+|HULU|HBO MAX|PARAMOUNT ?\+|APPLE TV)(?![A-Z])/i.test(plain(raw).replace(/MAIN EVENTS?/i, ''));
@@ -51,7 +51,7 @@ const calm = (s) => (s = s.replace(/\b(\d+)(ST|ND|RD|TH)\b/g, (m, n, e) => n + e
 // Names a guide or provider squashes together or gets wrong.
 const PRINT = [[/^Sky Adventure$/, 'Sky Cinema Adventure'], [/^Comedy ?Xtra/, 'Comedy Central Extra'], [/^SkyHistory ?2/, 'Sky History 2'], [/^TalkingPictures( TV)?/i, 'Talking Pictures TV'], [/^BBCScotland/, 'BBC Scotland'], [/^GREAT! ?(\w)/i, 'GREAT! $1'], [/^U&(\w)/, (m, a) => 'U&' + a.toUpperCase()], [/^alibi/, 'Alibi'], [/^Dmax/, 'DMAX'], [/Comedy Cent\b/, 'Comedy Central'], [/\bXtra\b/, 'Xtra'], [/Documentry/, 'Documentary'], [/^Chu ?Chu TV/i, 'ChuChu TV'], [/^BBC RADIO/, 'BBC Radio'], [/^Tiny POP/i, 'Tiny Pop'], [/^POP\b/, 'POP'], [/\bSCI-FI\b/, 'Sci-Fi'], [/^4 Music/, '4Music'], [/^RTE KIDSjr/i, 'RTE KIDSjr'], [/^Bein\b/i, 'beIN'], [/^E! Entertainment.*/, 'E!'], [/^talkSPORT/i, 'talkSPORT'], [/\bXTRA\b/, 'Xtra']], proper = (s) => PRINT.reduce((t, [a, b]) => t.replace(a, b), s);
 /** A channel name fit to print. */
-export const pretty = (raw, curated) => proper(calm(lengthen(curated ? raw : withoutRegion(raw)).replace(/ɪ/g, 'i').replace(/\(?\s*\bMULTI\b[- ]?(SUBS?|AUDIO)?\s*\)?/gi, ' ').replace(/[^\p{L}\p{N}\s&'’+!.:/()-]/gu, ' ').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s:.\-|/]+|[\s:.\-|/]+$/g, '').trim())) || String(raw).trim();
+export const pretty = remembered((raw, curated) => proper(calm(lengthen(curated ? raw : withoutRegion(raw)).replace(/ɪ/g, 'i').replace(/\(?\s*\bMULTI\b[- ]?(SUBS?|AUDIO)?\s*\)?/gi, ' ').replace(/[^\p{L}\p{N}\s&'’+!.:/()-]/gu, ' ').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s:.\-|/]+|[\s:.\-|/]+$/g, '').trim())) || String(raw).trim());
 /** A film or series title, with the year taken off to be shown separately. */
 export function title(raw) {
   let s = withoutRegion(raw).replace(/^(?:(?:4K-)?(?:[A-Z]{2,3}|[A-Z]\+)(?:-[A-Z]{2,3})?\s+[-–|]\s+)+/, '').replace(/[[(]\s*(multi(-?sub)?|sub|dub|[a-z]{2,3})\s*[\])]/gi, ' ').replace(MARKS, ' '), year = ''; s = s.replace(/[\s\-–|]*[[(]?\b((?:19|20)\d{2})\b[\])]?\s*$/, (m, y, at) => { if (at < 1) return m; year = y; return ''; });
@@ -68,7 +68,7 @@ const ALIAS = `W! - Watch=W;Discovery Plus=Discovery+;BBC One Scot=BBC One Scotl
 let alias = null; const known = (k) => { if (!alias) { alias = {}; ALIAS.split(';').forEach((p) => { const [a, b] = p.split('=').map((n) => spell(n, true)); if (a !== b) alias[a] = b; }); } return alias[k] || k; };
 /** The same for every spelling of the same channel. */
 const keys = new Map();   // the same names come round again whenever a list is redrawn
-export const key = (raw, curated) => { const q = (curated ? '1' : '0') + raw, had = keys.get(q); if (had != null) return had; if (keys.size > 15000) keys.clear(); const v = work(raw, curated); keys.set(q, v); return v; };
+export const key = (raw, curated) => { const q = (curated ? '1' : '0') + raw, had = keys.get(q); if (had != null) return had; if (keys.size > 40000) keys.clear(); const v = work(raw, curated); keys.set(q, v); return v; };
 const work = (raw, curated) => { const k = spell(raw, curated), late = /.\+1$/.test(k); return late ? known(k.slice(0, -2)) + '+1' : known(k); };
 // Different channels that show the same programmes, near enough: for listings only. Network regions differ by a news bulletin or two.
 const STAND = [[/^BBC1(SCOT|SCOTLAND)/, 'BBC1SCOTLAND'], [/^BBC1(NI|NORTHERNIRELAND)$/, 'BBC1NI'], [/^BBC1WAL/, 'BBC1WALES'], [/^BBC1[A-Z]/, 'BBC1'], [/^BBC2[A-Z]/, 'BBC2'], [/^ITV1?(LONDON|GRANADA|WALES|MERIDIAN|TYNETEES|YORKSHIRE|BORDER|ANGLIA|CENTRAL|WEST|CI|CHANNEL|WESTCOUNTRY|SIGNED|HD)/, 'ITV1'], [/^STV/, 'STVCENTRAL'], [/^UTV$/, 'ITV1'], [/^BBCWORLDNEWS/, 'BBCNEWS'], [/^SONYACTION$/, 'GREATACTION'], [/^SONYCHANNEL$/, 'GREAT'], [/^BBCRADIOSCOTLANDEXTRA/, 'BBCRADIOSCOTLAND'], [/^BBCRADIOBRISTOL/, 'BBCRADIOBRISTOL'], [/^VIRGINMEDIAEXTRA1/, 'VIRGINMEDIA1']];

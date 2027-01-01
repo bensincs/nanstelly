@@ -18,7 +18,7 @@ export const tv = {
   /** Back to the channel before this one, and back again. Channels only flicked past do not count. */
   last() { const p = this.prev; if (!p) return false; const l = this.items.some((i) => same(i, p.item)) ? this.items : p.items, n = l.findIndex((i) => same(i, p.item)); this.settled = true; this.tune(n < 0 ? [p.item] : l, Math.max(0, n)); return true; },
   /** Next or previous channel. Flicking past a channel never opens it. */
-  zap(by) { const l = this.items.length; if (l) this.tune(this.items, ((this.n < 0 ? 0 : this.n + by) % l + l) % l, 320); },
+  zap(by) { const l = this.items.length; if (l) this.tune(this.items, ((this.n < 0 ? 0 : this.n + by) % l + l) % l, 220); },
   /** The list was reloaded or renamed: stay on this channel, wherever it is now. */
   sync(items) { const n = items.findIndex((i) => same(i, this.item)); if (n < 0 && this.item && this.items.length > 1) return; this.items = items; this.n = n; if (n >= 0) this.item = items[n]; this.tell(); },
   quality(id) { this.version = id; this.start(0); },
