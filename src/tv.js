@@ -9,6 +9,8 @@ export function prefer(e) {
   const s = settings.get(), want = s.audio || ENGLISH, on = (e.audio || []).find((t) => t.on), a = want && on && base(on.label) !== want && e.audio.find((t) => base(t.label) === want), b = s.subs && !(e.subs || []).some((t) => t.on) && (e.subs || []).find((t) => base(t.label) === s.subs); if (a) video.track('audio', a.id); if (b) video.track('subs', b.id);
 }
 export const chose = (type, t) => !(t && /^(track|sound|audio|subtitles?)?\s*\d*$/i.test(base(t.label))) && settings.set(type === 'audio' ? { audio: t ? base(t.label) : '' } : { subs: t ? base(t.label) : '' });
+/** The film or episode that is on, if one is: { item, get, seek }. */
+export const film = { now: null };
 const same = (a, b) => a && b && (a.key || a.id) === (b.key || b.id);
 export const tv = {
   items: [], n: -1, prev: null, settled: false, sulks: 0, item: null, version: null, state: 'off', tracks: { audio: [], subs: [] }, held: false,

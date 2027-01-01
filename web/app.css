@@ -91,3 +91,8 @@ h1{font-size:2.3rem;font-weight:500;line-height:1.12;letter-spacing:-.015em}h2{f
 /* Speed. Each row is told its size and contents are its own business, so changing one never means measuring the rest. A Fire TV cannot slide a whole screen of posters smoothly, so there they simply move. */
 .cell{contain:strict}.info,.hero,.about,.menu-bar{contain:layout style}.window{contain:layout}.rows>.shelf{contain:strict;content-visibility:auto}
 .native .strip,.native .rows{scroll-behavior:auto}.native .shot,.native .cover,.native .about .still{animation:none}.native .osd,.native .menu{animation-duration:.1s}
+
+/* Phone remote, updates and the sleep timer */
+.qr{display:block;flex:none;width:11rem;height:11rem;border-radius:.3rem}.pair{display:flex;align-items:center;margin-bottom:1.2rem}.pair>:last-child{margin-left:1.6rem}.pair b{font-size:1.1rem}.pair p{color:var(--soft);margin-top:.5rem}.pair .dim{color:var(--dim);font-size:.86rem}.login .pair{margin-top:2rem}.login .qr{width:9.5rem;height:9.5rem}.login .pair p{margin-top:0}.login .side{padding-top:8rem}
+.update ul{margin:.8rem 0 .4rem;padding-left:1.1rem;color:var(--soft)}.update li{margin-bottom:.3rem}.update .plot{margin:.8rem 0 .4rem}.update .bar{margin:.6rem 0}.update .place{margin-top:.8rem}
+.layer.asleep{background:#000;z-index:40}

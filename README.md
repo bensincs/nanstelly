@@ -54,6 +54,16 @@ Choose your countries once. Everything else disappears, so there's no wading thr
 
 ![Choosing countries](docs/images/countries.jpg)
 
+## Lost the remote? Use your phone
+
+Point your phone at the code on the telly and that's it. **Change channel, browse the guide and type your searches from the sofa**, without covering up what everyone else is watching. There's nothing to download.
+
+![The phone remote: now playing with buttons, and the guide](docs/images/phone.jpg)
+
+## Drop off in peace
+
+Set the sleep timer and the telly stops when you do.
+
 ## Is my VPN on?
 
 One look in Settings tells you where in the world your telly appears to be, and whether your TV service is answering.
@@ -69,7 +79,8 @@ One look in Settings tells you where in the world your telly appears to be, and 
 - **It's free.** No adverts, no subscription and no account with us.
 - **It's private.** Your login stays on your TV and only ever goes to your TV service. [More on privacy](docs/PRIVACY.md).
 - **You bring the telly.** Nan's Telly is a player. It comes with no channels, films or series. You'll need an Xtream login from a service you have the right to watch.
-- **Made for Fire TV.** There's an LG TV version too, but it hasn't been tried on a real LG yet. [Be the first](docs/INSTALL.md#lg-tv).
+- **Made for Android TV**, including Fire TV.
+- **It keeps itself up to date.** When there's a new version it says so, and one press installs it.
 
 <p align="center"><br><a href="https://github.com/bensincs/nanstelly/releases/latest/download/nans-telly.apk"><b>Put the telly on</b></a></p>
 

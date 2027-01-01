@@ -2,7 +2,7 @@
 
 ## In the app
 
-[Preact](https://preactjs.com) and [fflate](https://github.com/101arrowz/fflate) (MIT), [AndroidX Media3](https://github.com/androidx/media) and, on the development page, [mpegts.js](https://github.com/xqq/mpegts.js) (Apache 2.0), and the [Figtree](https://fonts.google.com/specimen/Figtree) font (OFL, see `web/figtree-OFL.txt`).
+[Preact](https://preactjs.com) and [fflate](https://github.com/101arrowz/fflate) , [uqr](https://github.com/unjs/uqr) (MIT), [AndroidX Media3](https://github.com/androidx/media) and, on the development page, [mpegts.js](https://github.com/xqq/mpegts.js) (Apache 2.0), and the [Figtree](https://fonts.google.com/specimen/Figtree) font (OFL, see `web/figtree-OFL.txt`).
 
 ## In the README's pictures
 

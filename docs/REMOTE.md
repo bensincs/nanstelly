@@ -10,7 +10,7 @@
 | Fast-forward | What's coming up | A day later |
 | Play/pause | | Back to now |
 | Channel buttons | Change channel | Up or down a page |
-| Numbers (LG) | Go to that channel | |
+| Numbers, if yours has them | Go to that channel | |
 | Back | TV Guide | Back to now, then the categories, then the bar, then full screen |
 
 ## Films and series
@@ -23,3 +23,13 @@
 | Back | Hide what's on screen, then leave |
 
 Near the end of an episode the next one is offered. Press OK to go straight to it, or Back to carry on watching.
+
+## Your phone
+
+On the TV, open Settings, then Phone remote, and point your phone's camera at the code. It opens a page with a remote, the guide and search. On an iPhone, tap Share, then Add to Home Screen to keep it.
+
+The phone has to be on the same Wi-Fi, and Nan's Telly has to be open on the TV. If the TV's address on your network changes, scan the code again. A VPN on the phone or the TV can get in the way.
+
+## Sleep timer
+
+Press OK while watching and choose Sleep timer. You get a minute's warning, then the picture stops and the screen goes black. Any button brings it back. After that it's up to your TV's own standby settings when it switches off.
