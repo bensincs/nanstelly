@@ -49,11 +49,16 @@ export function objectReader(each) {
   };
 }
 
-export function connect(login, get) {
+export function connect(login, get, quiet = async () => {}, pause = 1200) {
   const q = encodeURIComponent, base = `${login.server}/player_api.php?username=${q(login.user)}&password=${q(login.pass)}`;
-  const memory = new Map(), guides = new Map();
+  const memory = new Map(), guides = new Map(), shelves = new Map(); let rest = Date.now(); const ease = async () => { if (Date.now() - rest > 10) { await new Promise((r) => setTimeout(r, 0)); await quiet(); rest = Date.now(); } };
   const known = (id) => { const g = guides.get(id); return g && Date.now() - g.at < 5 * 60e3 ? g.value.filter((p) => p.to > Date.now()) : null; };
-  async function ask(params, keep = 10 * 60e3) {
+  // A few questions at a time. Some providers answer a crowd with empty lists, or by refusing the login, rather than saying they are busy.
+  let asking = 0; const queue = [], turn = () => new Promise((ok) => { const go = () => { asking++; ok(); }; if (asking < 3) go(); else queue.push(go); }), done = () => { asking--; const n = queue.shift(); if (n) n(); };
+  async function ask(params, keep) { await turn(); try { return await put(params, keep); } finally { done(); } }
+  /** A list that should have something in it. An empty answer is asked about again before it is believed, and is never remembered. */
+  async function lists(params) { for (let n = 0; ; n++) { const v = await ask(params), refused = v && !Array.isArray(v) && v.user_info, l = refused ? [] : list(v); if (l.length) return l; memory.delete(params); if (n > 1) { if (refused) throw new Trouble('server'); return l; } await new Promise((r) => setTimeout(r, pause * (n + 1))); } }
+  async function put(params, keep = 10 * 60e3) {
     const had = memory.get(params); if (had && Date.now() - had.at < keep) return had.value;
     let r; try { r = await get(base + params); } catch (e) { throw new Trouble('network'); }
     if (r.status === 401 || r.status === 403) throw new Trouble('login');
@@ -74,26 +79,28 @@ export function connect(login, get) {
       if (status && !['active', 'trial'].includes(status)) throw new Trouble('login');
       return { ends, screens: number(i.max_connections), trial: String(i.is_trial) === '1' };
     },
-    async categories(kind) { return list(await ask(`&action=${ACTIONS[kind][0]}`)).map((c) => ({ id: text(c.category_id), name: text(c.category_name) || 'Odds and ends' })); },
-    async items(kind, cat) { return list(await ask(`&action=${ACTIONS[kind][1]}&category_id=${q(cat)}`)).map(shape[kind]).filter((x) => x.id && x.name); },
+    async categories(kind) { return (await lists(`&action=${ACTIONS[kind][0]}`)).map((c) => ({ id: text(c.category_id), name: text(c.category_name) || 'Odds and ends' })); },
+    async items(kind, cat) { return (await lists(`&action=${ACTIONS[kind][1]}&category_id=${q(cat)}`)).map(shape[kind]).filter((x) => x.id && x.name); },
     /** Everything in these groups, from one pass over the whole list. */
     async pick(kind, cats) {
       let r; try { r = await get(`${base}&action=${ACTIONS[kind][1]}`, { slow: true }); } catch (e) { throw new Trouble('network'); } if (!r.ok) throw new Trouble('server');
       const out = [], read = objectReader((raw) => { if (cats.has(text(raw.category_id))) out.push(shape[kind](raw)); }); if (r.body && r.body.getReader) { const b = r.body.getReader(), d = new TextDecoder(); for (;;) { const { done, value } = await b.read(); if (done) break; read(d.decode(value, { stream: true })); } } else read(await r.text()); return out;
     },
-    /** Finds names in the whole list, reading it as a stream. */
+    /** The provider's whole list of one kind, which can be tens of megabytes. Read once and kept small, without the groups in skip: { low, at }, where low is every name in small letters and at(n) the rest. */
+    whole(kind, skip) {
+      const key = kind + Array.from(skip).join(), had = shelves.get(key); if (had && (had.busy || Date.now() - had.when < 6 * 3600e3)) return had.list;
+      const low = [], rows = [], take = objectReader((raw) => { const i = shape[kind](raw); if (!i.id || !i.name || skip.has(i.cat)) return; low.push(i.name.toLowerCase()); rows.push([i.id, i.cat, i.ext || '', i.rating || '', i.icon, i.epg || '', i.type || '', i.name].join('\t')); });
+      const at = (n) => { const [id, cat, ext, rating, icon, epg, type, name] = rows[n].split('\t'); return { kind, id, name, icon, cat, ext: kind === 'film' ? ext : undefined, rating: number(rating), epg, type }; };
+      const list = (async () => {
+        let r; try { r = await get(`${base}&action=${ACTIONS[kind][1]}`, { slow: true }); } catch (e) { throw new Trouble('network'); } if (!r.ok) throw new Trouble('server');
+        if (r.body && r.body.getReader) { const b = r.body.getReader(), d = new TextDecoder(); for (;;) { const { done, value } = await b.read(); if (done) break; for (let n = 0; n < value.length; n += 65536) { take(d.decode(value.subarray(n, n + 65536), { stream: true })); await ease(); } } } else take(await r.text());
+        shelf.busy = false; shelf.when = Date.now(); return { low, at };
+      })(); const shelf = { list, busy: true, when: 0 }; for (const k of shelves.keys()) if (k.startsWith(kind)) shelves.delete(k); shelves.set(key, shelf); list.catch(() => shelves.delete(key)); return list;
+    },
+    /** Finds names in the whole list. */
     async search(kind, words, skip, limit = 60, stop) {
-      const terms = words.toLowerCase().split(/\s+/).filter(Boolean), found = [];
-      let r; try { r = await get(`${base}&action=${ACTIONS[kind][1]}`, { slow: true }); } catch (e) { throw new Trouble('network'); }
-      if (!r.ok) throw new Trouble('server');
-      const read = objectReader((raw) => {
-        const name = text(raw.name).toLowerCase(); if (!terms.every((t) => name.includes(t)) || skip.has(text(raw.category_id))) return;
-        found.push(Object.assign(shape[kind](raw), { exact: name.startsWith(terms[0]) ? 0 : 1 }));
-      });
-      if (r.body && r.body.getReader && typeof TextDecoder !== 'undefined') {
-        const body = r.body.getReader(), decode = new TextDecoder();
-        for (;;) { const { done, value } = await body.read(); if (stop && stop()) { body.cancel().catch(() => {}); return []; } if (done) break; read(decode.decode(value, { stream: true })); }
-      } else read(await r.text());
+      const terms = words.toLowerCase().split(/\s+/).filter(Boolean), all = await this.whole(kind, skip), found = []; if (stop && stop()) return [];
+      for (let n = 0; n < all.low.length; n++) if (terms.every((t) => all.low[n].includes(t))) found.push(Object.assign(all.at(n), { exact: all.low[n].startsWith(terms[0]) ? 0 : 1 }));
       return found.sort((a, b) => a.exact - b.exact || a.name.length - b.name.length).slice(0, limit);
     },
     /** The guide for a channel if we already have it, without asking. */
@@ -126,7 +133,7 @@ export function connect(login, get) {
     addresses(item, hlsFirst) {
       // The chosen version in both formats, then the other versions of the same channel.
       if (item.kind === 'live') { const both = (id) => { const a = [stream('live', id, 'ts'), stream('live', id, 'm3u8')]; return hlsFirst ? a.reverse() : a; }; return [item.id, ...(item.versions || []).map((v) => v.id).filter((id) => id !== item.id).slice(0, 3)].reduce((a, id) => a.concat(both(id)), []); }
-      return [{ id: item.id, ext: item.ext }, ...(item.kind === 'film' && item.versions || []).filter((v) => v.id !== item.id)].map((v) => stream(item.kind === 'film' ? 'movie' : 'series', v.id, v.ext || item.ext));
+      return [{ id: item.id, ext: item.ext }, ...(item.kind === 'film' && item.versions || item.spare || []).filter((v) => v.id !== item.id)].map((v) => stream(item.kind === 'film' ? 'movie' : 'series', v.id, v.ext || item.ext));
     },
   };
 }

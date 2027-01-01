@@ -2,12 +2,12 @@
 import { adult, connect } from './xtream.js';
 import { get, quiet } from './device.js';
 import { book } from './listings.js';
-import { blank, divider, fixture, key, late, loop, order, over, radio, pretty, quality, rank, title, titled } from './names.js';
+import { blank, divider, filmRank, fixture, key, late, loop, order, over, radio, pretty, quality, rank, title, titleKey, titled, versionName } from './names.js';
 import { REGIONS, allowed, plain, regionsOf, withoutRegion, zoneOf } from './regions.js';
 import { station, stationGuide, stationKnown } from './stations.js';
-import { settings } from './store.js';
+import { picked, pictures, settings } from './store.js';
 export let x = null; let lists = new Map();
-export function start(login) { x = login && connect(login, get); lists = new Map(); }
+export function start(login) { x = login && connect(login, get, quiet); lists = new Map(); }
 // Which country a group's channels belong to, when it is not the main one you watch: null for the main one.
 const away = (label) => { const c = settings.get().regions || [], r = (regionsOf(label) || []).filter((x) => c.includes(x)), first = REGIONS.find((x) => c.includes(x.id)); if (!r.length || !first) return null; const z = zoneOf(r[0]); return r.length > 1 || z === zoneOf(first.id) ? null : z; };
 export const zones = () => { const c = REGIONS.filter((r) => (settings.get().regions || []).includes(r.id)), main = c[0] && zoneOf(c[0].id); return c.map((r) => zoneOf(r.id)).filter((z, i, a) => z !== main && a.indexOf(z) === i).map((z) => REGIONS.find((r) => r.id === z)); };
@@ -33,11 +33,12 @@ export async function census() {
 }
 // "8K| SPORT" holds every country's channels, each saying which; "HR| HORSE RACING" and the like are one sport from all over.
 const MIXED = /^\W*[48]K\W+.*SPORT/i, WIDE = /^\W*(HR\W+HORSE|TS\W+TENNIS LIVE|WT\W+WORLD CRICKET)/i;
-const local = (i, g) => { const c = settings.get().regions || []; if (c.length && MIXED.test(g || '')) return !!regionsOf(i.name) && allowed(i.name, c); return !WIDE.test(g || '') && regionsOf(g || '') || !c.length ? true : allowed(i.name.replace(/^HR: */, ''), c); };   // groups that do not say where they are from can still hold channels that do
+const local = (i, g) => { const c = settings.get().regions || []; if (c.length && MIXED.test(g || '')) return !!regionsOf(i.name) && allowed(i.name, c); return !WIDE.test(g || '') && regionsOf(g || '') || !c.length ? true : allowed(i.name.replace(/^(HR: *|CR - )/, ''), c); };   // groups that do not say where they are from can still hold channels that do
 /** The films or series in a group, each one once, with its other versions kept in reserve. */
 export async function titles(kind, group) {
-  const lists = await Promise.all(group.ids.slice(0, 6).map((id) => x.items(kind, id).catch((e) => { if (group.ids.length === 1) throw e; return []; }))), by = new Map();
-  for (const i of [].concat(...lists)) { const raw = i.raw || i.name; if (divider(raw) || !local(i, group.raw) || (settings.get().regions || []).length && !/[a-z]/i.test(plain(i.name))) continue; const t = title(raw), k = t.name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') + (t.year || ''), v = { id: i.id, ext: i.ext, r: rank(raw + ' ' + (group.raws[lists.findIndex((l) => l.includes(i))] || '')) }, had = by.get(k); if (had) { had.versions.push(v); if (!had.icon) had.icon = i.icon; } else by.set(k, Object.assign({}, i, t, { raw, versions: [v] })); }
+  let bad = null;
+  const lists = await Promise.all(group.ids.slice(0, 6).map((id) => x.items(kind, id).catch((e) => { bad = e; return []; }))), by = new Map(); if (bad && !lists.some((l) => l.length)) throw bad;   // not "nothing here": it could not be asked
+  for (const i of [].concat(...lists)) { const raw = i.raw || i.name; if (divider(raw) || !local(i, group.raw) || (settings.get().regions || []).length && !/[a-z]/i.test(plain(i.name))) continue; const t = title(raw), k = t.name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') + (t.year || ''), v = { id: i.id, ext: i.ext, name: versionName(raw + ' ' + (group.raws[group.ids.indexOf(i.cat)] || '').replace(/^.*?[-|:]/, ' ')), r: filmRank(raw + ' ' + (group.raws[group.ids.indexOf(i.cat)] || ''), i.ext) }, had = by.get(k); if (had) { had.versions.push(v); if (!had.icon) had.icon = i.icon; } else by.set(k, Object.assign({}, i, t, { raw, versions: [v] })); }
   return Array.from(by.values()).map((i) => { if (i.versions.length > 1) { i.versions.sort((a, b) => b.r - a.r); i.id = i.versions[0].id; i.ext = i.versions[0].ext; } return i; });
 }
 // Groups that hold a country's actual channels, rather than its local stations and streaming services' loops.
@@ -67,6 +68,24 @@ export async function rawChannels(gs) {
 // "ABC KOCO", "Wpvi ABC6 Philadelphia", "CW 7 ( Wspa) Spartanburg": network, number, then where it is, or the call sign if it does not say.
 const local1 = (raw, call) => { const s = pretty(raw.replace(new RegExp(`[(\\s]*\\b${call}\\b[(\\s)]*`, 'i'), ' ').replace(/\((?:\w|\s)\)/g, ' ')), m = /\b(ABC|CBS|NBC|FOX|PBS|CW|ION|MYTV|Telemundo|Univision|Unim[aá]s)\s*(\d*)\b/i.exec(s); if (!m) return s; const place = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).replace(/^\s*[A-Z]{2}:|-(DT|CD|LD)\b|[():]/g, ' ').replace(/\s+/g, ' ').trim(); return [m[1], m[2], place || call].filter(Boolean).join(' '); };
 /** One row per channel: real name and logo from the guide, best version first, the others kept in reserve. Channels from another country keep to themselves, after yours. */
+// Once a version has been watched its real size and speed are known, and count for more than its label.
+const seenRank = (id, r) => { const p = pictures.get(id); return p && p.h ? (p.h >= 1000 ? 5 : p.h >= 700 ? 4 : 1) + (p.fps > 45 ? 1 : 0) - (p.bad && Date.now() - p.at < 3 * 864e5 ? 3 : 0) : r; };
+/** Every version of a film or box set, wherever the provider has filed it: { id, ext, name, r }, best first. The first time means reading the provider's whole list, which takes a while. */
+export async function versionsOf(item) {
+  const kind = item.kind === 'film' ? 'film' : 'series', gs = await groups(kind), cat = new Map(); gs.forEach((g) => g.ids.forEach((id, n) => cat.set(id, g.raws[n]))); const want = titleKey(item.name), all = await x.whole(kind, await unwanted(kind)), out = new Map((item.versions || []).map((v) => [v.id, v]));
+  const word = plain(item.name).toLowerCase().split(/[^\p{L}\p{N}]+/u).sort((a, b) => b.length - a.length)[0] || ''; let t = Date.now();
+  for (let n = 0; n < all.low.length; n++) {
+    if (!(n & 4095) && Date.now() - t > 8) { await new Promise((r) => setTimeout(r, 0)); await quiet(); t = Date.now(); } if (!all.low[n].includes(word)) continue; const i = all.at(n); if (!cat.has(i.cat) || out.has(i.id)) continue; const q = title(i.name); if (titleKey(q.name) !== want || q.year && item.year && Math.abs(q.year - item.year) > 1) continue;
+    const from = cat.get(i.cat); out.set(i.id, { id: i.id, ext: i.ext, name: versionName(i.name + ' ' + from.replace(/^.*?[-|:]/, ' ')), r: filmRank(i.name + ' ' + from, i.ext) });
+  }
+  return Array.from(out.values()).sort((a, b) => b.r - a.r);
+}
+/** The same episode in another version of its series, or null if that one does not have it. */
+export async function sameEpisode(e, id) { const d = await x.series(id), s = d.seasons.find((q) => q.n === e.season); return s && s.episodes.find((q) => q.n === e.n) || null; }
+/** The version you chose last time, for a film or for a whole series. */
+export const chosen = (item) => picked.get(item);
+/** "1080p, 50 frames a second", once it is known. */
+export const fact = (id) => { const p = pictures.get(id); return !p || !p.h ? '' : `${p.h >= 2000 ? '4K' : p.w >= 1900 ? '1080p' : p.w >= 1270 ? '720p' : p.h + 'p'}${p.fps ? `, ${Math.round(p.fps)} frames a second` : ''}`; };
 let asked = new Map(), hour = 0; const event = (raw) => { const h = Math.floor(Date.now() / 6e5); if (h !== hour || asked.size > 20000) { hour = h; asked = new Map(); } let f = asked.get(raw); if (f === undefined) asked.set(raw, f = fixture(raw)); return f && Object.assign({}, f); };   // times move on, so these are only kept ten minutes
 const lines = new WeakMap();
 export function line(items) { const k = [book.version, book.index.size, settings.get().regions].join(), had = lines.get(items); if (had && had.k === k && had.index === book.index) return had.a; const a = merge(items); lines.set(items, { k, a, index: book.index }); return a; }
@@ -77,7 +96,7 @@ function merge(items) {
   for (const i of items) {
     if (/^\W*(?:[A-Z]{2}\W+)?24\s*\/\s*7\W*(RAW)?\W*$/i.test(plain(i.name))) continue; const fx = i.show ? null : event(i.raw || i.name), raw = fx && fx.channel || i.raw || i.name, z = i.show ? '' : i.zone || '', st = (z || book.main) === 'US' && !fx && !i.show && station(raw), tidy = i.show ? withoutRegion(raw).replace(/^\W*24\s*[\/x-]\s*7\W+(?=\S)/i, '') : raw, own = st ? 'LOCAL' + st.call : i.show ? 'SHOW' + key(tidy) : key(raw) || raw, c = book.find({ key: own, zone: z, epg: i.epg, show: i.show, stream: i.stream }), sure = c && !c.loose && c.name, bare = sure ? key(c.name, true) : own, k = (z ? z + '/' : '') + bare; let ch = by.get(k);
     if (!ch) by.set(k, ch = { kind: 'live', key: k, bare, zone: z, name: firsts[z] && (firsts[z].names[bare] || /\+1$/.test(bare) && firsts[z].names[bare.slice(0, -2)] && firsts[z].names[bare.slice(0, -2)] + ' +1') || sure || st && (st.name || local1(tidy, st.call)) || pretty(tidy.replace(/\(([A-Z])\)/gi, ' ')).replace(/^the /, 'The ').replace(/^a /, 'A '), icon: c && !c.loose && c.icon || i.icon, epg: i.epg, radio: radio(bare) || undefined, listed: !!c && !c.loose && !c.stream || !!firsts[z] && firsts[z].has(bare), proper: false, show: true, versions: [], at: by.size });
-    if (st) { ch.call = st.call; if (st.name && /\d/.test(st.name) && !/\d/.test(ch.name)) ch.name = st.name; } if (i.proper) ch.proper = true; if (i.stream) ch.stream = true; if (!i.show) ch.show = false; if (!ch.icon) ch.icon = i.icon; if (!ch.epg) ch.epg = i.epg; if (fx && !(fx.at && !fx.live && (fx.at + 4 * 3600e3 < Date.now() || fx.at > Date.now() + 30 * 864e5))) ch.event = fx; else if (fx) ch.gone = true; ch.versions.push({ id: i.id, q: quality(raw), r: rank(raw) + (fx ? 20 : 0) });
+    if (st) { ch.call = st.call; if (st.name && /\d/.test(st.name) && !/\d/.test(ch.name)) ch.name = st.name; } if (i.proper) ch.proper = true; if (i.stream) ch.stream = true; if (!i.show) ch.show = false; if (!ch.icon) ch.icon = i.icon; if (!ch.epg) ch.epg = i.epg; if (fx && !(fx.at && !fx.live && (fx.at + 4 * 3600e3 < Date.now() || fx.at > Date.now() + 30 * 864e5))) ch.event = fx; else if (fx) ch.gone = true; ch.versions.push({ id: i.id, q: quality(raw), name: versionName(i.raw || i.name, true), r: seenRank(i.id, rank(raw)) + (fx ? 20 : 0) });
   }
   for (const [k, c] of by) if (c.gone && !c.event) by.delete(k);
   // Two countries often carry the same fixture; the first will do.
@@ -97,7 +116,14 @@ export const known = (i) => { if (i.event) return fixtures(i.event); const a = b
 /** Channels found by searching, tidied the way the guide's are. */
 export const tidied = (found, gs) => { const from = new Map(); gs.forEach((g) => g.ids.forEach((id, n) => from.set(id, [g, g.raws[n]]))); return found.filter((i) => { const q = from.get(i.cat); return q && real(i, q[0].loop) && local(i, q[1]) && !/^\W*(?:[\w+ ]+\W+)?(live football|ppv event|event|ppv)\W*\d+\W*$/i.test(i.name); }).map((i) => tag(i, from.get(i.cat)[1])); };
 /** Everything of one kind whose name has these words in, tidied as it is elsewhere. */
-export async function searchFor(kind, q, stale) { const [cs, mine] = await Promise.all([x.categories(kind), groups(kind)]), keep = new Set([].concat(...mine.map((g) => g.ids))), skip = new Set(cs.filter((c) => !keep.has(c.id)).map((c) => c.id)), found = await x.search(kind, q, skip, 60, stale); return kind === 'live' ? tidied(found, mine) : found.map((i) => Object.assign(i, title(i.name))); }
+/** The groups you do not want to see. */
+async function unwanted(kind) { const [cs, mine] = await Promise.all([x.categories(kind), groups(kind)]), keep = new Set([].concat(...mine.map((g) => g.ids))); return new Set(cs.filter((c) => !keep.has(c.id)).map((c) => c.id)); }
+export async function searchFor(kind, q, stale) {
+  const mine = await groups(kind), skip = await unwanted(kind), found = await x.search(kind, q, skip, kind === 'live' ? 60 : 200, stale); if (kind === 'live') return tidied(found, mine);
+  const cat = new Map(), by = new Map(); mine.forEach((g) => g.ids.forEach((id, n) => cat.set(id, g.raws[n])));   // each title once, with its versions inside
+  for (const i of found) { const t = title(i.name), from = cat.get(i.cat) || '', k = titleKey(t.name), v = { id: i.id, ext: i.ext, name: versionName(i.name + ' ' + from.replace(/^.*?[-|:]/, ' ')), r: filmRank(i.name + ' ' + from, i.ext) }, same = (by.get(k) || []).find((h) => !h.year || !t.year || Math.abs(h.year - t.year) < 2); if (same) { same.versions.push(v); if (!same.icon) same.icon = i.icon; if (!same.year) same.year = t.year; } else by.set(k, (by.get(k) || []).concat(Object.assign(i, t, { versions: [v] }))); }
+  const out = [], seen = new Set(); for (const i of found) for (const h of by.get(titleKey(i.versions ? i.name : title(i.name).name)) || []) if (!seen.has(h)) { seen.add(h); h.versions.sort((a, b) => b.r - a.r); h.id = h.versions[0].id; h.ext = h.versions[0].ext; out.push(h); } return out.slice(0, 60);
+}
 /** Worth a look without searching: films on your channels this evening, and live sport over the next day. */
 export function highlights(items) {
   const now = Date.now(), late = new Date(now + 6 * 3600e3).setHours(1, 0, 0, 0) + (new Date(now).getHours() >= 1 && new Date(now + 6 * 3600e3).getDate() === new Date(now).getDate() ? 864e5 : 0), films = [], sport = [], seen = new Set();

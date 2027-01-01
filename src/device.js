@@ -6,7 +6,7 @@ export const touched = { at: 0 };
 export const quiet = async () => { for (let i = 0; i < 40 && Date.now() - touched.at < 400; i++) await new Promise((r) => setTimeout(r, 80)); };
 /** Every call is made by this device. On a TV it goes through the app itself. */
 export function get(url, { slow } = {}) {
-  const c = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => c && c.abort(), slow ? 90e3 : 25e3);
+  const c = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => c && c.abort(), slow ? 240e3 : 25e3);
   return fetch('/x?u=' + encodeURIComponent(url), { signal: c ? c.signal : undefined, credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => { if (!slow) clearTimeout(t); return r; }, (e) => { clearTimeout(t); throw e; });
 }
 export const keyboard = () => native && native.keyboard && native.keyboard();
@@ -19,7 +19,7 @@ const v = document.getElementById('video');
 if (native) { v.remove(); document.documentElement.classList.add('native'); } else {   // in the app the picture is behind the page, so the page must be see-through
   let opened = false; const say = (e) => opened && hear(e);
   const time = () => say({ type: 'time', t: v.currentTime, d: isFinite(v.duration) ? v.duration : 0 });
-  v.ontimeupdate = time; v.onplaying = () => { say({ type: 'state', state: 'playing' }); tracks(); }; v.onpause = () => say({ type: 'state', state: 'paused' }); v.onwaiting = () => say({ type: 'state', state: 'waiting' }); v.onended = () => say({ type: 'ended' }); v.onerror = () => say({ type: 'error' });
+  v.ontimeupdate = time; v.onplaying = () => { say({ type: 'state', state: 'playing' }); tracks(); if (v.videoHeight) say({ type: 'picture', w: v.videoWidth, h: v.videoHeight, fps: 0, dropped: 0, shown: 0 }); }; v.onpause = () => say({ type: 'state', state: 'paused' }); v.onwaiting = () => say({ type: 'state', state: 'waiting' }); v.onended = () => say({ type: 'ended' }); v.onerror = () => say({ type: 'error' });
   const tracks = () => {
     const pick = (l, on) => l ? Array.from(l).map((x, i) => ({ id: String(i), label: x.label || x.language || `Track ${i + 1}`, on: on(x) })) : [];
     say({ type: 'tracks', audio: pick(v.audioTracks, (x) => x.enabled), subs: pick(v.textTracks, (x) => x.mode === 'showing') });
@@ -39,8 +39,8 @@ if (native) { v.remove(); document.documentElement.classList.add('native'); } el
   };
 }
 export const video = native ? {
-  listen: (f) => { hear = f; }, open: (url, start, live) => native.open(url, start || 0, !!live), pause: () => native.pause(), play: () => native.play(), seek: (t) => native.seek(t), close: () => native.close(), track: (type, id) => native.track(type, id), place: (r) => { if (native.place) { const q = r || [0, 0, 1, 1]; native.place(q[0], q[1], q[2], q[3]); } },
-} : { listen: (f) => { hear = f; }, open: window.nanPage.open, pause: () => v.pause(), play: window.nanPage.play, seek: (t) => { v.currentTime = t; }, close: window.nanPage.close, track: window.nanPage.track, place: window.nanPage.place };
+  listen: (f) => { hear = f; }, open: (url, start, live) => native.open(url, start || 0, !!live), pause: () => native.pause(), play: () => native.play(), seek: (t) => native.seek(t), match: (on) => native.match && native.match(on), close: () => native.close(), track: (type, id) => native.track(type, id), place: (r) => { if (native.place) { const q = r || [0, 0, 1, 1]; native.place(q[0], q[1], q[2], q[3]); } },
+} : { listen: (f) => { hear = f; }, open: window.nanPage.open, pause: () => v.pause(), play: window.nanPage.play, seek: (t) => { v.currentTime = t; }, match() {}, close: window.nanPage.close, track: window.nanPage.track, place: window.nanPage.place };
 /** Sound up or down, where the TV allows it. */
 export const volume = (by) => native && native.volume && native.volume(by);
 /** Installing new versions: only a TV can. */
