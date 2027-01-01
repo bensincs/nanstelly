@@ -1,5 +1,5 @@
 // Moves the highlight with a remote or arrow keys. Anything with class "f" can be landed on.
-import { keyboard, lg } from './device.js';
+import { keyboard, lg, touched } from './device.js';
 const back = [], keys = [];
 /** The newest listener hears Back first. The app itself asks to go last, whatever order things appeared in. */
 export const onBack = (f, last) => { if (last) back.unshift(f); else back.push(f); return () => back.splice(back.indexOf(f), 1); };
@@ -34,12 +34,17 @@ function timeline(from, line, dir) {
   const there = Array.from(next.querySelectorAll('.f')); return there.find((e) => { const b = e.getBoundingClientRect(); return b.left <= when && b.right > when; }) || there[there.length - 1];
 }
 export function move(dir) {
-  const from = document.activeElement, all = Array.from(layer().querySelectorAll('.f')).filter((e) => e !== from && shown(e));
+  const from = document.activeElement;
   if (!from || !from.classList.contains('f') || !layer().contains(from)) return landFirst();
   const line = from.closest('[data-line]'), page = document.querySelector('.page'), menu = document.querySelector('.menu-bar [aria-current=true]');
   if (from.closest('.menu-bar') && dir === 'down') return land(inPage && inPage.isConnected && shown(inPage) ? inPage : page && page.querySelector('.f'));
   if (line) { const to = timeline(from, line, dir); if (to) return land(to); }
-  const a = from.getBoundingClientRect(), group = from.closest('[data-group]'), side = dir === 'left' || dir === 'right'; let best = null, low = Infinity;
+  if (dir === 'down' && from.matches('input')) { const form = from.closest('form'), l = form && Array.from(form.querySelectorAll('.f')); if (l) return land(l[l.indexOf(from) + 1]); const s = from.closest('.page') && from.closest('.page').querySelector('.strip .f'); if (s) return land(s); }   // a wide box leads to the start of the row, not its middle
+  const group = from.closest('[data-group]'), side = dir === 'left' || dir === 'right';
+  if (side && group && group.matches('.strip,.acts,.menu-bar')) { const l = Array.from(group.querySelectorAll('.f')), n = l.indexOf(from) + (dir === 'left' ? -1 : 1); if (l[n]) return land(l[n]); if (!group.matches('.pills')) return false; }   // along a row is simply the next one, without measuring the whole page
+  const shelf = !side && from.closest('.rows>.shelf');
+  if (shelf) for (let s = shelf; s = dir === 'up' ? s.previousElementSibling : s.nextElementSibling;) { const l = Array.from(s.querySelectorAll('.f')), at = from.getBoundingClientRect().left, far = (e) => Math.abs(e.getBoundingClientRect().left - at); if (l.length) return land(l.reduce((m, e) => { const d = far(e); return d < m[0] ? [d, e] : m; }, [Infinity])[1]); }   // the next row that has anything in it, in the same place
+  const all = Array.from(layer().querySelectorAll('.f')).filter((e) => e !== from && shown(e)), a = from.getBoundingClientRect(); let best = null, low = Infinity;
   const inMenu = !!from.closest('.menu-bar');
   for (const e of all) {
     if (group && (inMenu || side && group.matches('.strip,.acts')) && e.closest('[data-group]') !== group) continue;   // sideways stays in the row
@@ -52,6 +57,7 @@ export function move(dir) {
 let near = 1; if (g && g !== group) { const q = g.getBoundingClientRect(); if (side ? q.top < a.bottom && q.bottom > a.top : q.left < a.right && q.right > a.left) near = .08; }   // a whole column or row counts as next to you, even where it is empty
     const score = Math.max(0, ahead) + (off * 3 + mid * (side ? .3 : .6)) * near + stranger; if (score < low) { low = score; best = e; }
   }
+  if (!best && side && from.closest('.pills')) { const l = Array.from(from.closest('.pills').querySelectorAll('.f')); best = dir === 'left' ? l[l.length - 1] : l[0]; }   // a long row of tabs goes round
   if (!best && dir === 'up' && menu && page && page.contains(from)) best = menu;
   if (!best) return false;
   const keep = best.closest('[data-keep]'); if (keep && !side && keep !== group) best = keep.querySelector('[aria-current=true]') || best;   // menus are entered where you left them
@@ -62,11 +68,12 @@ let near = 1; if (g && g !== group) { const q = g.getBoundingClientRect(); if (s
 }
 const DIRS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 // LG sends some buttons as numbers only.
-const LG_KEYS = lg ? { 19: 'MediaPause', 415: 'MediaPlay', 10252: 'MediaPlayPause', 412: 'ArrowLeft', 417: 'ArrowRight', 33: 'PageUp', 34: 'PageDown' } : {};
+const LG_KEYS = lg ? { 19: 'MediaPause', 415: 'MediaPlay', 10252: 'MediaPlayPause', 412: 'MediaRewind', 417: 'MediaFastForward', 33: 'PageUp', 34: 'PageDown' } : {};
 let held = false, down = null;
 export function press(k) { for (let i = keys.length - 1; i >= 0; i--) if (keys[i](k)) return true; return false; }
 const typing = (e) => e && e.tagName === 'INPUT' && !e.readOnly;
 document.addEventListener('keydown', (e) => {
+  touched.at = Date.now();
   const el = document.activeElement, k = e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 461 || e.key === 'Escape' ? 'back' : LG_KEYS[e.keyCode] || e.key;
   if (k === 'back') { e.preventDefault(); if (typing(el)) { el.readOnly = true; } else goBack(); return; }
   if (typing(el) && !['ArrowUp', 'ArrowDown', 'Enter'].includes(k)) return;
@@ -78,12 +85,14 @@ document.addEventListener('keydown', (e) => {
   }
   if (DIRS[k]) { e.preventDefault(); if (!press(DIRS[k])) move(DIRS[k]); return; }
   if (k === 'MediaPlayPause' || k === 'MediaPlay' || k === 'MediaPause' || k === ' ') { if (press('playpause')) e.preventDefault(); }
+  else if (k === 'MediaFastForward') wind('ff'); else if (k === 'MediaRewind') wind('rw');
   else if (/^\d$/.test(k)) press(k);
   else if (k === 'PageUp' || k === 'ChannelUp') press('ch+'); else if (k === 'PageDown' || k === 'ChannelDown') press('ch-');
 });
 document.addEventListener('keyup', (e) => { if (e.key === 'Enter' && down) { const el = down; down = null; if (!held && el === document.activeElement) el.click(); } });
 // The shell sends keys the page never sees. "back" answers whether there was anywhere to go.
-window.nanKey = (k) => k === 'back' ? goBack() : k === 'menu' ? (document.activeElement && document.activeElement.dispatchEvent(new CustomEvent('hold', { bubbles: true })), true) : press(k);
+const wind = (k) => press(k) || press(k === 'ff' ? 'right' : 'left');   // films wind with the same keys as left and right
+window.nanKey = (k) => (touched.at = Date.now(), k === 'ff' || k === 'rw' ? wind(k) : k === 'back' ? goBack() : k === 'menu' ? (document.activeElement && document.activeElement.dispatchEvent(new CustomEvent('hold', { bubbles: true })), true) : press(k));
 // LG's Magic Remote is a pointer: whatever it is over is highlighted, and the wheel goes up and down.
 if (lg) {
   let last = 0;

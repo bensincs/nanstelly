@@ -28,6 +28,12 @@ Fight night, cup night, final night. The PPV tab puts **what's live at the top a
 
 ![The PPV tab, with a live fight at the top and start times below](docs/images/events.jpg)
 
+## What's on tonight?
+
+Open Search and it's already there: **tonight's films and live sport**, across all your channels. Or type a name and find the programme, the channel, the film or the series. Something good on later? Ask for a reminder.
+
+![Tonight's films and live sport](docs/images/tonight.jpg)
+
 ## Movie night, sorted
 
 Films get a big screen of their own. Browse the posters, press play, and if you nod off halfway through, it remembers where you were.
@@ -36,7 +42,7 @@ Films get a big screen of their own. Browse the posters, press play, and if you 
 
 ## One more episode
 
-A whole wall of series, with every episode laid out and the next one ready to go. Keep the good ones in your own list.
+A whole wall of series, with every episode laid out and the next one ready to go. When one ends, the next is offered, and if everyone's dropped off it stops and waits.
 
 | | |
 | --- | --- |
@@ -47,6 +53,12 @@ A whole wall of series, with every episode laid out and the next one ready to go
 Choose your countries once. Everything else disappears, so there's no wading through hundreds of channels you'll never watch.
 
 ![Choosing countries](docs/images/countries.jpg)
+
+## Is my VPN on?
+
+One look in Settings tells you where in the world your telly appears to be, and whether your TV service is answering.
+
+![Settings, showing the telly's location and that a VPN looks to be on](docs/images/connection.jpg)
 
 ## And she's always pleased to see you
 

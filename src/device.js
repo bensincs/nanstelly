@@ -1,6 +1,9 @@
 // The only file that knows what we are running on. The Fire TV app provides window.NanNative. An LG TV and the development page use the page's own <video>.
 const native = window.NanNative; export const lg = !native && /web0s|webos/i.test(navigator.userAgent);
 export const hlsFirst = !native && !window.mpegts;
+/** The remote comes first: long jobs in the background wait here until nobody has pressed anything for a moment (but never for more than a few seconds). */
+export const touched = { at: 0 };
+export const quiet = async () => { for (let i = 0; i < 40 && Date.now() - touched.at < 400; i++) await new Promise((r) => setTimeout(r, 80)); };
 /** Every call is made by this device. On Fire TV it goes through the app itself; an LG app may call out directly. */
 export function get(url, { slow } = {}) {
   const c = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => c && c.abort(), slow ? 90e3 : 25e3);

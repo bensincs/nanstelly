@@ -29,9 +29,11 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        getWindow().setBackgroundDrawable(null);   // everything is covered already, and painting it twice costs a small TV dearly
         FrameLayout box = new FrameLayout(this); box.setBackgroundColor(Color.BLACK);   // the bars around a widescreen film
         player = new Player(this, json -> web.evaluateJavascript("window.nanEvent&&nanEvent(" + json + ")", null));
         box.addView(player.view, fill());
+        View cover = new View(this); cover.setBackgroundColor(0xFF030D2B); box.addView(cover, fill());   // until the page has something to show, rather than black
         web = new WebView(this);
         box.addView(web, fill());
         setContentView(box);
@@ -42,6 +44,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 26) web.setDefaultFocusHighlightEnabled(false);
         web.addJavascriptInterface(new Bridge(), "NanNative");
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) { v.postDelayed(() -> cover.setVisibility(View.GONE), 150); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return Fetch.answer(getAssets(), r); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }   // the app never wanders off anywhere
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }   // short of memory: start again rather than crash
@@ -58,8 +61,8 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_BACK: k = "back"; break;
             case KeyEvent.KEYCODE_MENU: k = "menu"; break;
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: k = "playpause"; break;
-            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: k = "right"; break;
-            case KeyEvent.KEYCODE_MEDIA_REWIND: k = "left"; break;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: k = "ff"; break;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: k = "rw"; break;
             case KeyEvent.KEYCODE_CHANNEL_UP: k = "ch+"; break;
             case KeyEvent.KEYCODE_CHANNEL_DOWN: k = "ch-"; break;
             default: return super.dispatchKeyEvent(e);

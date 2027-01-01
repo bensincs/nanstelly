@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs && (node test/provider.mjs & node dev.mjs)",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test --test-force-exit test/*.test.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.4",
