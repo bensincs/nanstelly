@@ -132,3 +132,18 @@ The second 20 are planned from what the first 20 turn up.
 
 **38. Pictures and guides.** Every README picture retaken, with new ones for tonight's films and sport and for the VPN check. The remote guide covers films and series. New photos credited.
 
+**30. Do the main channels play?** At 3.30am, with nobody watching, the 80 main UK channels were each opened through the Paris VPN. All 80 sent picture data on the first try, from the first copy, mostly within a second and a half. That shows the streams open, not that every picture is the right programme.
+
+**34. LG.** All tests pass again in the browsers of 2020 and 2021 LG sets, including after everything above.
+
+**35. Left on for hours.** Two hours of random remote presses against the full channel list: over 18,000 presses, no errors, and memory settled back to where it started (46 to 51 MB, with a brief peak of 127).
+
+**39. Everything again.** The tests ran once more after midnight, because dates are where guides go wrong. New Year's Eve turned up two faults of its own, both fixed: event names with garbled apostrophes ("Yearâ€™s"), and "**Visually Signed**" in programme titles. Stand-in logos that were the same grey picture for several channels are now ignored.
+
+## Still to check or decide
+
+- None of this has run on a real Fire TV or a real LG TV. It has run on the Android TV emulator and in LG-era browsers.
+- About 30% of UK and Irish rows have no listings. Most are closed channels, karaoke, local radio or Red Button, which no public guide covers.
+- PPV takes about half a second to open on a processor as slow as a Fire TV stick's.
+- The version number has not been changed. Merging this does not release it.
+

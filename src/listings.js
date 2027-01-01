@@ -21,7 +21,7 @@ export function reader(from, to) {
       const tag = i === c ? '</channel>' : '</programme>', z = buf.indexOf(tag, i); if (z < 0) { at = i; break; } const b = buf.slice(i, z); at = z + tag.length;
       if (i === c) { const id = words(attr(b, 'id')), name = inside(b, 'display-name'), icon = b.indexOf('<icon'); channels.push({ id, name, icon: icon < 0 ? '' : words(attr(b.slice(icon), 'src')) }); continue; }
       const a = when(attr(b, 'start')), e = when(attr(b, 'stop')); if (!(e > from && a < to && e > a)) continue;
-      const title = inside(b, 'title'), icon = b.indexOf('<icon'), id = words(attr(b, 'channel')); if (!title || GONE.test(title)) continue;
+      const title = inside(b, 'title').replace(/\s*\*\*[^*]{1,30}\*\*\s*/g, ' ').replace(/^[\s:–-]+|\s+$/g, ''), icon = b.indexOf('<icon'), id = words(attr(b, 'channel')); if (!title || GONE.test(title)) continue;
       (shows[id] || (shows[id] = [])).push({ title, sub: inside(b, 'sub-title'), about: inside(b, 'desc').slice(0, 420), cat: inside(b, 'category'), img: icon < 0 ? '' : words(attr(b.slice(icon), 'src')), from: a, to: e });
     }
     buf = buf.slice(at);

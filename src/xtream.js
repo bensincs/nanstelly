@@ -12,7 +12,10 @@ export function readLogin({ server = '', user = '', pass = '' }) {
 }
 
 const list = (v) => Array.isArray(v) ? v.filter(Boolean) : v && typeof v === 'object' ? Object.values(v).filter((x) => x && typeof x === 'object') : [];
-const text = (v) => v == null ? '' : String(v).trim();
+// Text saved in the wrong alphabet somewhere along the way: "New Yearâ€™s" for "New Year’s". Turned back into bytes and read again; anything that does not come out clean is left alone.
+const ODD = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ', ODD_BYTES = [128, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 142, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 158, 159], byte = (c) => { const n = ODD.indexOf(c); return n < 0 ? c.charCodeAt(0) : ODD_BYTES[n]; };
+export const mended = (s) => !/[ÂÃâð][\u0080-\u00bf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(s) ? s : s.replace(/[\u0080-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]+/g, (run) => { const b = Array.from(run, byte); try { return b.some((n) => n > 255) ? run : new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(b)); } catch (e) { return run; } });
+const text = (v) => v == null ? '' : mended(String(v)).trim();
 const number = (v) => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
 const picture = (v) => /^https?:\/\//i.test(text(v)) ? text(v) : '';
 /** Some providers put minutes, or nothing, where seconds should be. The written-out length is the one to trust. */
