@@ -3,8 +3,9 @@ import { Component } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { onChange } from './store.js';
 import { book, guide, known } from './service.js';
-import { get, lg } from './device.js';
-const P = { bell: 'M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2.200 2.200 0 0 0 4 0', search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.500 21 21', plus: 'M12 5v14M5 12h14', check: 'M5 12.500l4.500 4.500L19 7.500', play: 'M7 4v16l13-8z', pause: 'M8 5v14M16 5v14', next: 'M5 4v16l10-8zM19 4v16', talk: 'M3 5h18v12h-9l-5 4v-4H3z', list: 'M4 6h16M4 12h16M4 18h16', layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', right: 'M9 5l7 7-7 7', restart: 'M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500', info: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5.500M12 7.500v.1' };
+import { get } from './device.js';
+import { LENGTHS, minutes as span, sleep } from './sleep.js';
+const P = { moon: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z', phone: 'M7 2.500h10v19H7zM11 18.500h2', bell: 'M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2.200 2.200 0 0 0 4 0', search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.500 21 21', plus: 'M12 5v14M5 12h14', check: 'M5 12.500l4.500 4.500L19 7.500', play: 'M7 4v16l13-8z', pause: 'M8 5v14M16 5v14', next: 'M5 4v16l10-8zM19 4v16', talk: 'M3 5h18v12h-9l-5 4v-4H3z', list: 'M4 6h16M4 12h16M4 18h16', layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', right: 'M9 5l7 7-7 7', restart: 'M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500', info: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5.500M12 7.500v.1' };
 export const Icon = ({ n, fill }) => <svg viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={P[n]} /></svg>;
 /** Draws something again only when one of these has changed. Everything else it is given must behave the same from one time to the next. */
 export const only = (C, names) => class extends Component { shouldComponentUpdate(p) { return names.some((n) => p[n] !== this.props[n]); } render(p) { return <C {...p} />; } };
@@ -39,6 +40,12 @@ export const Bar = ({ from, to, at }) => <i class="bar"><i style={{ width: Math.
 /** The same picture, no bigger than it is shown. Most artwork lives on TMDB, which keeps every size; unpacking a poster ten times too big is what makes a TV stutter. */
 export const sized = (src, w) => (src || '').replace(/(image\.tmdb\.org\/t\/p\/)(original|[wh](\d+)[^/]*)\//, (m, a, b, n) => n && +n <= w ? m : `${a}w${w}/`);
 export function Picture({ src: full, w, name, plain }) { const src = w ? sized(full, w) : full; const [bad, no] = useState(false); useEffect(() => no(false), [src]); return src && !bad ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => no(true)} /> : plain ? null : <span class="noimg" aria-hidden="true">{name}</span>; }
+/** The sleep timer's choices, in the menu at the side. live: what is on, if it says when it ends. */
+export function SleepMenu({ live, film, done }) {
+  const pick = (at, end) => () => { sleep.set(at, end); done(); }, on = sleep.at || sleep.end;
+  return <><h2>Sleep timer</h2>{on ? <button class="f opt" aria-current onClick={pick(0)}><span><b>Turn off</b><small>{sleep.end ? 'Stops when this ends' : `Stops in ${sleep.left()}`}</small></span></button> : null}{(film || live) && <button class="f opt" onClick={film ? pick(0, true) : pick(live.to)}><span><b>When this ends</b>{live && <small>{live.title}, {clock(live.to)}</small>}</span></button>}{LENGTHS.map((m) => <button class="f opt" key={m} onClick={pick(Date.now() + m * 6e4)}><b>{span(m)}</b></button>)}</>;
+}
+export function useSleep() { const [, bump] = useState(0); useEffect(() => sleep.hear(() => bump((n) => n + 1)), []); return sleep; }
 const initials = (n) => n.split(/\s+/).map((w) => w[0]).filter((q) => /[\p{L}\d]/u.test(q)).slice(0, 3).join('').toUpperCase();
 // Many logos are drawn dark, for white paper, and would vanish here. Those are put on a light plate. Each is looked at once and remembered.
 const tones = new Map(Object.entries((() => { try { return JSON.parse(localStorage.getItem('nan.tones')) || {}; } catch (e) { return {}; } })())), looking = []; let eyes = 0, keepTones = 0;
@@ -46,8 +53,10 @@ async function look(src) {
   const r = await get(src); if (!r.ok) return ''; const b = await createImageBitmap(await r.blob()), c = document.createElement('canvas'), w = c.width = 24, h = c.height = 14, g = c.getContext('2d'); g.drawImage(b, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let light = 0, ink = 0;
   for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; ink += a; light += a * Math.max(d[i], d[i + 1], d[i + 2] * .45); } return ink > 4 && ink < w * h * .92 && light / ink < 105 ? 'dark' : '';
 }
+/** Whether a logo is one of the dark ones. */
+export const dark = (src) => tones.get(src) === 'dark';
 const peek = () => { while (eyes < 2 && looking.length) { const [src, f] = looking.shift(); eyes++; look(src).catch(() => '').then((v) => { eyes--; tones.set(src, v); f(v); clearTimeout(keepTones); keepTones = setTimeout(() => { try { localStorage.setItem('nan.tones', JSON.stringify(Object.fromEntries(Array.from(tones).slice(-900)))); } catch (e) { /* full: they will be looked at again */ } }, 4000); peek(); }); } };
-const useTone = (src) => { const [v, set] = useState(() => tones.get(src)); useEffect(() => { let on = true; set(tones.get(src)); if (!src || lg || tones.has(src) || typeof createImageBitmap !== 'function') return undefined; const t = setTimeout(() => { looking.push([src, (x) => on && set(x)]); peek(); }, 600); return () => { on = false; clearTimeout(t); }; }, [src]); return v; };
+const useTone = (src) => { const [v, set] = useState(() => tones.get(src)); useEffect(() => { let on = true; set(tones.get(src)); if (!src || tones.has(src) || typeof createImageBitmap !== 'function') return undefined; const t = setTimeout(() => { looking.push([src, (x) => on && set(x)]); peek(); }, 600); return () => { on = false; clearTimeout(t); }; }, [src]); return v; };
 export const Logo = ({ item }) => { const tone = useTone(item.icon); return <span class={'logo' + (tone ? ' plate' : '')}><Picture src={item.icon} name={initials(item.name)} /></span>; };
 export const Spinner = ({ children }) => <div class="wait" role="status"><i class="spin" /><p>{children || 'Loading'}</p></div>;
 const SAY = { login: ['That login wasn’t accepted', 'Check the username and password, then try again.'], expired: ['This subscription has ended', 'Renew it with your provider, then sign in again.'], network: ['Can’t reach your provider', 'Check this device is online and the server address is right.'], server: ['Your provider isn’t responding', 'It’s usually temporary. Try again in a minute.'], play: ['This won’t play right now', 'Every available version was tried. It may be off air.'], address: ['That address doesn’t look right', 'It should look like http://example.com:8080'], empty: ['Nothing here', 'Your provider has nothing in this section.'], region: ['Nothing for your countries', 'You can turn more countries on in Settings.'], loved: ['No favourites yet', 'Hold OK on any channel, movie or series to add it.'], nothing: ['No results', 'Try fewer words, or check the spelling.'] };

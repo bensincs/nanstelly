@@ -1,5 +1,5 @@
 // Moves the highlight with a remote or arrow keys. Anything with class "f" can be landed on.
-import { keyboard, lg, touched } from './device.js';
+import { keyboard, touched } from './device.js';
 const back = [], keys = [];
 /** The newest listener hears Back first. The app itself asks to go last, whatever order things appeared in. */
 export const onBack = (f, last) => { if (last) back.unshift(f); else back.push(f); return () => back.splice(back.indexOf(f), 1); };
@@ -67,14 +67,12 @@ let near = 1; if (g && g !== group) { const q = g.getBoundingClientRect(); if (s
   return land(best);
 }
 const DIRS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
-// LG sends some buttons as numbers only.
-const LG_KEYS = lg ? { 19: 'MediaPause', 415: 'MediaPlay', 10252: 'MediaPlayPause', 412: 'MediaRewind', 417: 'MediaFastForward', 33: 'PageUp', 34: 'PageDown' } : {};
 let held = false, down = null;
 export function press(k) { for (let i = keys.length - 1; i >= 0; i--) if (keys[i](k)) return true; return false; }
 const typing = (e) => e && e.tagName === 'INPUT' && !e.readOnly;
 document.addEventListener('keydown', (e) => {
   touched.at = Date.now();
-  const el = document.activeElement, k = e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 461 || e.key === 'Escape' ? 'back' : LG_KEYS[e.keyCode] || e.key;
+  const el = document.activeElement, k = e.key === 'GoBack' || e.key === 'BrowserBack' || e.key === 'Escape' ? 'back' : e.key;
   if (k === 'back') { e.preventDefault(); if (typing(el)) { el.readOnly = true; } else goBack(); return; }
   if (typing(el) && !['ArrowUp', 'ArrowDown', 'Enter'].includes(k)) return;
   if (k === 'Enter') {
@@ -93,9 +91,3 @@ document.addEventListener('keyup', (e) => { if (e.key === 'Enter' && down) { con
 // The shell sends keys the page never sees. "back" answers whether there was anywhere to go.
 const wind = (k) => press(k) || press(k === 'ff' ? 'right' : 'left');   // films wind with the same keys as left and right
 window.nanKey = (k) => (touched.at = Date.now(), k === 'ff' || k === 'rw' ? wind(k) : k === 'back' ? goBack() : k === 'menu' ? (document.activeElement && document.activeElement.dispatchEvent(new CustomEvent('hold', { bubbles: true })), true) : press(k));
-// LG's Magic Remote is a pointer: whatever it is over is highlighted, and the wheel goes up and down.
-if (lg) {
-  let last = 0;
-  document.addEventListener('mouseover', (e) => { const f = e.target.closest && e.target.closest('.f'); if (f && f !== document.activeElement && f.tagName !== 'INPUT' && layer().contains(f)) f.focus({ preventScroll: true }); });
-  document.addEventListener('wheel', (e) => { e.preventDefault(); if (Date.now() - last < 110 || !e.deltaY) return; last = Date.now(); const d = e.deltaY < 0 ? 'up' : 'down'; if (!press(d)) move(d); }, { passive: false });
-}

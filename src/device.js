@@ -1,17 +1,17 @@
-// The only file that knows what we are running on. The Fire TV app provides window.NanNative. An LG TV and the development page use the page's own <video>.
-const native = window.NanNative; export const lg = !native && /web0s|webos/i.test(navigator.userAgent);
+// The only file that knows what we are running on. The Android TV app provides window.NanNative. The development page uses its own <video>.
+const native = window.NanNative;
 export const hlsFirst = !native && !window.mpegts;
 /** The remote comes first: long jobs in the background wait here until nobody has pressed anything for a moment (but never for more than a few seconds). */
 export const touched = { at: 0 };
 export const quiet = async () => { for (let i = 0; i < 40 && Date.now() - touched.at < 400; i++) await new Promise((r) => setTimeout(r, 80)); };
-/** Every call is made by this device. On Fire TV it goes through the app itself; an LG app may call out directly. */
+/** Every call is made by this device. On a TV it goes through the app itself. */
 export function get(url, { slow } = {}) {
   const c = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => c && c.abort(), slow ? 90e3 : 25e3);
-  return fetch(lg ? url : '/x?u=' + encodeURIComponent(url), { signal: c ? c.signal : undefined, credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => { if (!slow) clearTimeout(t); return r; }, (e) => { clearTimeout(t); throw e; });
+  return fetch('/x?u=' + encodeURIComponent(url), { signal: c ? c.signal : undefined, credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => { if (!slow) clearTimeout(t); return r; }, (e) => { clearTimeout(t); throw e; });
 }
-export const keyboard = () => { const e = document.activeElement; if (native) native.keyboard && native.keyboard(); else if (lg && e) { e.blur(); e.focus(); } };   // LG brings its keyboard up when a box that can be typed in is newly focused
+export const keyboard = () => native && native.keyboard && native.keyboard();
 export const hideKeyboard = () => native && native.hideKeyboard && native.hideKeyboard();
-export function leave() { if (native) native.leave(); else if (lg) window.close(); }
+export function leave() { if (native) native.leave(); }
 
 let hear = () => {};
 window.nanEvent = (e) => hear(e);
@@ -41,3 +41,13 @@ if (native) { v.remove(); document.documentElement.classList.add('native'); } el
 export const video = native ? {
   listen: (f) => { hear = f; }, open: (url, start, live) => native.open(url, start || 0, !!live), pause: () => native.pause(), play: () => native.play(), seek: (t) => native.seek(t), close: () => native.close(), track: (type, id) => native.track(type, id), place: (r) => { if (native.place) { const q = r || [0, 0, 1, 1]; native.place(q[0], q[1], q[2], q[3]); } },
 } : { listen: (f) => { hear = f; }, open: window.nanPage.open, pause: () => v.pause(), play: window.nanPage.play, seek: (t) => { v.currentTime = t; }, close: window.nanPage.close, track: window.nanPage.track, place: window.nanPage.place };
+/** Sound up or down, where the TV allows it. */
+export const volume = (by) => native && native.volume && native.volume(by);
+/** Installing new versions: only a TV can. */
+export const updater = native ? { allowed: () => native.canUpdate(), permit: () => native.allowUpdates(), start: (url, sum) => native.update(url, sum) } : { allowed: () => true, permit() {}, start() {} };
+/** The door for the phone remote. open(key) gives the address phones should use, open('') shuts it. While developing, the development server stands in. */
+let line = null;
+export const phones = native ? { open: (k) => native.phones(k), answer: (id, s) => native.answer(id, s) } : window.NanDev ? {
+  open(k) { const at = location.origin + '/phone.html'; if (line && k && line.key === k) return at; if (line) line.close(); line = null; if (!k) return ''; line = new EventSource('/phone-in?k=' + k); line.key = k; line.onmessage = (e) => { const d = JSON.parse(e.data); if (window.nanPhone) window.nanPhone(d.id, d.body); }; return at; },
+  answer: (id, s) => fetch('/phone-out?id=' + id, { method: 'POST', body: s }),
+} : { open: () => '', answer() {} };

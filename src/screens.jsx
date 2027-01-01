@@ -1,16 +1,19 @@
 // One film or series, search, countries, settings, sign in, and the little menu that holding OK brings up.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useMain } from './guide.jsx';
-import { Icon, Logo, Notice, Picture, Spinner, clock, day, minutes, says, useBook, useLoad, useStore } from './ui.jsx';
+import { Bar, Icon, Logo, Notice, Picture, Spinner, clock, day, minutes, says, useBook, useLoad, useStore } from './ui.jsx';
 import { Alike, Card, Channel, Facts, Programme, Shelf, Wash, facts } from './browse.jsx';
-import { book, census, groups, highlights, line, programmes, tidied, x } from './service.js';
-import { connect, readLogin } from './xtream.js';
+import { book, census, highlights, line, programmes, searchFor, x } from './service.js';
+import { readLogin } from './xtream.js';
 import { REGIONS } from './regions.js';
-import { title } from './names.js';
+import { invite } from './phone.js';
+import { update } from './update.js';
+import { encode } from 'uqr';
 import { due, hidden, login as saved, loved, recent, seen, settings } from './store.js';
-import { edit, land, landFirst, move, onKey } from './remote.js';
+import { edit, land, landFirst, move, onBack, onKey } from './remote.js';
 import { verdict, whereabouts } from './place.js';
-import { get, hideKeyboard } from './device.js';
+import { sleep } from './sleep.js';
+import { get, hideKeyboard, updater } from './device.js';
 export function Detail({ item, play, open, more }) {
   const s = useLoad(() => x[item.kind](item.id), [item.id]), d = s.data || {}, [season, pick] = useState(0); useStore();
   const got = seen.get(item), queue = useMemo(() => (d.seasons || []).reduce((a, q) => a.concat(q.episodes.map((e) => Object.assign({}, e, { show: item.name, icon: e.icon || d.back || item.icon }))), []), [d]), next = queue.findIndex((e) => seen.get(e)), start = next < 0 ? 0 : next, se = d.seasons && d.seasons[season], on = loved.has(item);
@@ -27,7 +30,7 @@ export function Search({ open, watch, more, ch }) {
     const me = ++turn.current, stale = () => me !== turn.current; if (q.trim().length < 2) { set({}); return undefined; }
     const t = setTimeout(async () => {
       set({ busy: true }); let out = {}, bad = 0, why;
-      for (const k of ['live', 'film', 'series']) try { const [cs, mine] = await Promise.all([x.categories(k), groups(k)]), keep = new Set([].concat(...mine.map((g) => g.ids))), skip = new Set(cs.filter((c) => !keep.has(c.id)).map((c) => c.id)), found = await x.search(k, q, skip, 60, stale); if (stale()) return; out = Object.assign({}, out, { [k]: k === 'live' ? tidied(found, mine) : found.map((i) => Object.assign(i, title(i.name))) }); set({ busy: k !== 'series', out }); } catch (e) { if (stale()) return; bad++; why = e.kind; }
+      for (const k of ['live', 'film', 'series']) try { const found = await searchFor(k, q, stale); if (stale()) return; out = Object.assign({}, out, { [k]: found }); set({ busy: k !== 'series', out }); } catch (e) { if (stale()) return; bad++; why = e.kind; }
       set({ out, trouble: bad === 3 ? why || 'server' : null });
     }, 600); return () => clearTimeout(t);
   }, [q]);
@@ -60,7 +63,7 @@ export function Settings({ account, login, countries, ch }) {
   useStore(); useBook(); const s = settings.get(), [sure, ask] = useState(false), [at, go] = useState('see'), chosen = REGIONS.filter((r) => (s.regions || []).includes(r.id)); useEffect(() => { landFirst('.settings .f'); }, []);
   const all = ch && ch.now === 'all' && ch.items || [], have = all.filter((c) => c.listed || c.call).length, src = Array.from(book.sources.values()), sources = src.filter((q) => q.count || q.bad), zone = (z) => (REGIONS.find((r) => r.id === z) || {}).name;
   const listing = book.state === 'loading' ? 'Downloading' : book.state === 'failed' ? 'Couldn’t be downloaded. Using your provider’s listings' : book.state === 'ready' ? `Updated ${when(book.at)}. They renew themselves twice a day.` : 'Choose a country to get full listings';
-  const parts = { see: 'What you see', guide: 'TV guide', where: 'Connection', account: 'Account', about: 'About' };
+  const parts = { see: 'What you see', guide: 'TV guide', where: 'Connection', account: 'Account', phone: 'Phone remote', about: 'About' };
   return <div class="page settings"><div class="sections" data-group data-keep>{Object.keys(parts).map((k) => <button key={k} class="f" aria-current={at === k} onFocus={() => go(k)} onClick={() => move('right')}>{parts[k]}</button>)}</div>
     <div data-group class="long pane" key={at}>{at === 'see' ? <><h2>Countries</h2><button class="f opt" onClick={countries}><span><b>Countries</b><small>{chosen.length ? chosen.map((r) => r.name).join(', ') : 'Every country'}</small></span><Icon n="right" /></button>
       {chosen.length > 0 && <Switch on={s.unlabelled} name="Show groups with no country" about="Some groups don’t say where they’re from, such as “Sports” or “Netflix”." set={() => settings.set({ unlabelled: !s.unlabelled })} />}
@@ -70,23 +73,57 @@ export function Settings({ account, login, countries, ch }) {
     : at === 'guide' ? <><h2>Listings</h2><button class="f opt" onClick={() => book.open(s.regions || [], true)}><span><b>Update listings now</b><small>{listing}</small></span>{book.state === 'loading' && <i class="spin" />}</button>
       {all.length > 0 && <div class="cover-bar"><p><b>{have} of your {all.length} channels</b> are in the free guides. Your provider is asked about the rest.</p><i class="bar"><i style={{ width: have / all.length * 100 + '%' }} /></i></div>}
       {sources.length > 0 && <><h2>Where they come from</h2><ul class="sources">{sources.map((q) => <li key={q.f}><b>{ORIGIN.find((o) => o[0].test(q.f))[1]}</b><span>{zone(q.zone) === 'United Kingdom' && /IE1/.test(q.f) ? 'Ireland' : zone(q.zone)}</span><span>{q.bad && !q.count ? 'Not available' : `${q.count} channels`}</span></li>)}</ul></>}</>
-    : at === 'where' ? <Where /> : at === 'account' ? <><h2>Signed in as</h2><div class="place"><b>{login.user}</b><p>{login.server.replace(/^https?:\/\//, '')}</p><p class="dim">{[account && account.ends > 0 && `Ends ${new Date(account.ends).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, account && account.screens > 0 && `${account.screens} screen${account.screens > 1 ? 's' : ''} at once`].filter(Boolean).join(' · ')}</p></div>
+    : at === 'where' ? <Where /> : at === 'phone' ? <PhoneSettings /> : at === 'account' ? <><h2>Signed in as</h2><div class="place"><b>{login.user}</b><p>{login.server.replace(/^https?:\/\//, '')}</p><p class="dim">{[account && account.ends > 0 && `Ends ${new Date(account.ends).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, account && account.screens > 0 && `${account.screens} screen${account.screens > 1 ? 's' : ''} at once`].filter(Boolean).join(' · ')}</p></div>
       <button class="f opt danger" onClick={() => sure ? saved.forget() : ask(true)} onBlur={() => ask(false)}><span><b>{sure ? 'Press OK again to sign out' : 'Sign out'}</b><small>Removes your login, favourites and history from this device.</small></span></button></>
-    : <><h2>Nan’s Telly</h2><div class="place"><b>Version {VERSION}</b><p>Free and open source. No adverts, and nothing about you is collected.</p><p class="dim">github.com/bensincs/nanstelly</p></div><h2>The remote</h2><ul class="sources keys"><li><b>Up and down</b><span>Change channel</span></li><li><b>OK</b><span>Options for what you’re watching</span></li><li><b>Hold OK</b><span>Details and favourites</span></li><li><b>Back</b><span>The TV guide, then one step back at a time</span></li></ul></>}</div></div>;
+    : <><h2>Nan’s Telly</h2><div class="place"><b>Version {VERSION}</b><p>Free and open source. No adverts, and nothing about you is collected.</p><p class="dim">github.com/bensincs/nanstelly</p></div><h2>Updates</h2><Updates /><Switch on={!s.noUpdates} name="Tell me about new versions" about="Looks once a day. Nothing is installed until you say so." set={() => settings.set({ noUpdates: !s.noUpdates })} /><h2>The remote</h2><ul class="sources keys"><li><b>Up and down</b><span>Change channel</span></li><li><b>OK</b><span>Options for what you’re watching</span></li><li><b>Hold OK</b><span>Details and favourites</span></li><li><b>Back</b><span>The TV guide, then one step back at a time</span></li></ul></>}</div></div>;
 }
-export function Login({ done }) {
-  const [v, set] = useState({ server: '', user: '', pass: '' }), [s, say] = useState({}), [plain, reveal] = useState(false), form = useRef(); useEffect(() => { landFirst('.login .f'); }, []);
+/** The picture a phone's camera turns into an address. Drawn here: no website is asked to make it. */
+export function PhoneCode({ url }) { const q = useMemo(() => encode(url, { border: 2 }), [url]); return <svg class="qr" viewBox={`0 0 ${q.size} ${q.size}`} shape-rendering="crispEdges" role="img" aria-label="Code to scan with a phone"><path fill="#fff" d={`M0 0h${q.size}v${q.size}H0z`} /><path fill="#04123a" d={q.data.map((l, y) => l.map((on, x) => on ? `M${x} ${y}h1v1h-1z` : '').join('')).join('')} /></svg>; }
+function PhoneSettings() {
+  const on = !!settings.get().phone, [n, again] = useState(0), url = useMemo(() => on ? invite() : '', [on, n]);
+  return <><h2>Phone remote</h2>{on ? url ? <div class="pair"><PhoneCode url={url} /><div><b>Scan this with your phone’s camera</b><p>Your phone needs to be on the same Wi-Fi as this TV.</p><p class="dim">To keep it handy on an iPhone, tap Share, then Add to Home Screen.</p></div></div> : <div class="place"><b>No home network found</b><p>Connect this TV to your Wi-Fi, then open this page again.</p></div> : null}
+    <Switch on={on} name="Use a phone as a remote" about="Change channel, browse the guide and type searches from your phone, while this app is open." set={() => { settings.set({ phone: !on }); if (on) invite(true); }} />
+    {on && <button class="f opt" onClick={() => { invite(true); again(n + 1); }}><span><b>Disconnect every phone</b><small>Makes a new code. Phones will have to scan it again.</small></span></button>}</>;
+}
+export function useUpdate() { const [, bump] = useState(0); useEffect(() => update.hear(() => bump((n) => n + 1)), []); return update; }
+const PROGRESS = (u) => ({ fetching: `Downloading, ${u.done}%`, installing: 'Getting ready to install', asking: 'Say yes to the question your TV is asking', blocked: 'Your TV has to allow this app to install updates first', stopped: 'Not installed. Press OK to try again', failed: 'That didn’t work. Press OK to try again' })[u.state];
+function Updates() {
+  const u = useUpdate(), [said, say] = useState(''); if (u.state === 'blocked') return <Allow />;
+  if (!u.found) return <button class="f opt" onClick={async () => { say(''); say(await u.check(true) ? u.found ? '' : 'You have the latest version' : 'Couldn’t check. Try again in a minute'); }}><span><b>Check for updates</b><small>{u.asking ? 'Checking' : said || 'Looks for a newer version now'}</small></span>{u.asking && <i class="spin" />}</button>;
+  return <button class="f opt" onClick={() => u.start()}><span><b>Update to version {u.found.version}</b><small>{PROGRESS(u) || 'Your login and favourites are kept'}</small></span>{/^(fetching|installing)$/.test(u.state) && <i class="spin" />}</button>;
+}
+const Allow = () => <><div class="place"><b>One thing to turn on first</b><p>{PROGRESS(update)}. Open your TV’s settings, find “Install unknown apps”, and turn it on for Nan’s Telly. Then come back here.</p></div><button class="f opt" onClick={() => updater.permit()}><b>Open the TV’s settings</b></button><button class="f opt" onClick={() => update.start()}><b>I’ve done that</b></button></>;
+/** There is a new version. */
+export function NewVersion({ close }) {
+  const u = useUpdate(), f = u.found || { notes: [] }, busy = /^(fetching|installing|asking)$/.test(u.state); useEffect(() => { landFirst('.update .f'); }, [u.state === 'blocked', busy]);
+  useCard(close); useEffect(() => () => u.clear(), []);
+  return <div class="layer sheet update"><div class="card-sheet" data-group><p class="kick">New version</p><h1>Nan’s Telly {f.version}</h1>{u.state === 'blocked' ? <Allow /> : <>{f.notes.length > 0 && <ul>{f.notes.map((n) => <li key={n}>{n}</li>)}</ul>}<p class="plot" role="status">{PROGRESS(u) || 'It takes about a minute. Your login and favourites are kept, and you’ll need to open the app again afterwards.'}</p>{busy && <Bar from={0} to={100} at={u.done} />}<div class="acts">{!busy && <button class="f btn" onClick={() => u.start()}>{u.state ? 'Try again' : 'Update now'}</button>}<button class="f btn" onClick={() => { u.later(); close(); }}>{busy ? 'Hide this' : 'Later'}</button></div></>}</div></div>;
+}
+/** A minute's warning before the sleep timer stops the picture. */
+export function Nodding({ close }) {
+  useCard(close); useEffect(() => { landFirst('.remind .f'); }, []);
+  return <div class="layer remind"><div class="card-sheet" data-group><p class="kick">Sleep timer</p><h1>Stopping in a minute</h1><div class="acts"><button class="f btn" onClick={() => { sleep.set(0); close(); }}>Keep watching</button><button class="f btn" onClick={() => { sleep.set(Date.now() + 30 * 6e4); close(); }}>30 more minutes</button></div></div></div>;
+}
+/** Black, until any button is pressed. */
+export function Asleep() {
+  useEffect(() => { if (document.activeElement) document.activeElement.blur(); const up = () => { sleep.wake(); return true; }, a = onKey(up), b = onBack(up); return () => { a(); b(); }; }, []);
+  return <div class="layer asleep" onClick={() => sleep.wake()} />;
+}
+export function Login({ signIn }) {
+  const [v, set] = useState({ server: '', user: '', pass: '' }), [s, say] = useState({}), [plain, reveal] = useState(false), form = useRef(), [code, draw] = useState(''); useEffect(() => { landFirst('.login .f'); draw(invite()); }, []);
   const fill = () => { const l = /[?&]username=/.test(v.server) && readLogin({ server: v.server }); if (l && l.user && l.pass) set({ server: l.server, user: l.user, pass: l.pass }); };   // a full link has everything in it
   useEffect(() => { const next = (e) => { const all = Array.from(form.current.querySelectorAll('.f')), n = all[all.indexOf(e.target) + 1]; if (n.tagName === 'INPUT') edit(n); else { hideKeyboard(); land(n); } }; form.current.addEventListener('done', next); return () => form.current && form.current.removeEventListener('done', next); }, []);
-  const go = async () => { if (s.busy) return; const l = readLogin(v); if (!l) return say({ bad: says('address').join('. ') }); if (!l.user || !l.pass) return say({ bad: 'Enter your username and password too.' }); say({ busy: true }); try { const a = await connect(l, get).account(); saved.set(l); done(l, a); } catch (e) { say({ bad: says(e.kind).join('. ') }); setTimeout(() => landFirst('.login .btn'), 30); } };
+  const go = async () => { if (s.busy) return; const l = readLogin(v); if (!l) return say({ bad: says('address').join('. ') }); if (!l.user || !l.pass) return say({ bad: 'Enter your username and password too.' }); say({ busy: true }); const bad = await signIn(l); if (bad) { say({ bad }); setTimeout(() => landFirst('.login .btn'), 30); } };
   const field = (k, label, more) => <label><span>{label}</span><input class="f" readOnly enterkeyhint="done" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck={false} value={v[k]} onInput={(e) => set(Object.assign({}, v, { [k]: e.target.value }))} onBlur={k === 'server' ? fill : undefined} {...more} /></label>;
-  return <main class="login"><div class="side"><Brand /><h1>All your TV,<br />in one place.</h1><p>Sign in with the details from your TV provider. They stay on this device and are only sent to your provider.</p><p>If they gave you one long link, that’s all you need: put it in the first box.</p></div>
+  return <main class="login"><div class="side"><Brand /><h1>All your TV,<br />in one place.</h1><p>Sign in with the details from your TV provider. They stay on this device and are only sent to your provider.</p><p>If they gave you one long link, that’s all you need: put it in the first box.</p>{code && <div class="pair"><PhoneCode url={code} /><p><b>Easier on your phone?</b><br />Scan this to type it there instead. Your phone needs to be on the same Wi-Fi.</p></div>}</div>
     <form ref={form} onSubmit={(e) => { e.preventDefault(); go(); }}>{field('server', 'Server address or full link', { inputMode: 'url', placeholder: 'http://example.com:8080' })}{field('user', 'Username')}{field('pass', 'Password', { type: plain ? 'text' : 'password' })}<p class="bad" role="alert">{s.bad}</p><div class="acts"><button class="f btn main" type="button" onClick={go}>{s.busy ? 'Signing in' : 'Sign in'}</button><button class="f btn" type="button" onClick={() => reveal(!plain)}>{plain ? 'Hide password' : 'Show password'}</button></div></form></main>;
 }
 export const Brand = () => <span class="brand">Nan’s Telly</span>;
+/** A card over the telly has the remote to itself until it is dealt with. Back puts it away. */
+function useCard(close) { const shut = useRef(); shut.current = close; useEffect(() => { const a = onKey((k) => { if (/^(up|down|left|right)$/.test(k)) { move(k); return true; } return !/^(ok|back)$/.test(k); }), b = onBack(() => { shut.current(); return true; }); return () => { a(); b(); }; }, []); }
 /** Something you asked to be reminded about is starting. */
 export function Reminder({ item, p, watch, close }) {
-  useEffect(() => { landFirst('.remind .f'); const off = onKey((k) => { if (/^(up|down|left|right)$/.test(k)) { move(k); return true; } return !/^(ok|back)$/.test(k); }), t = setTimeout(close, 60e3); return () => { off(); clearTimeout(t); }; }, []);
+  useCard(close); useEffect(() => { landFirst('.remind .f'); const t = setTimeout(close, 60e3); return () => clearTimeout(t); }, []);
   return <div class="layer remind"><div class="card-sheet" data-group><p class="kick">{p.from > Date.now() ? 'Starting now' : `Started at ${clock(p.from)}`}</p><h1>{p.title}</h1><p class="where"><Logo item={item} />{item.name}</p><div class="acts"><button class="f btn" onClick={() => { close(); setTimeout(watch, 40); }}><Icon n="play" fill />Watch</button><button class="f btn" onClick={close}>Not now</button></div></div></div>;
 }
 /** Everything you can do with one thing. */

@@ -12,4 +12,3 @@ jobs:
       - run: test/media.sh
       - run: test/ui.sh
       - run: android/build.sh debug
-      - run: test/lg.sh

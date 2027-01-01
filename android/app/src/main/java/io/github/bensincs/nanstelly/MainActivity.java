@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
@@ -21,17 +22,22 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import org.json.JSONObject;
 
 /** The picture sits underneath, the shared app sits on top with a see-through background. */
 public class MainActivity extends Activity {
     private WebView web;
     private Player player;
+    private Remote remote;
+    private String phones = "";   // the key phones must have, when they are let in at all
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().setBackgroundDrawable(null);   // everything is covered already, and painting it twice costs a small TV dearly
         FrameLayout box = new FrameLayout(this); box.setBackgroundColor(Color.BLACK);   // the bars around a widescreen film
         player = new Player(this, json -> web.evaluateJavascript("window.nanEvent&&nanEvent(" + json + ")", null));
+        remote = new Remote(getAssets(), (id, body) -> runOnUiThread(() -> web.evaluateJavascript("window.nanPhone?nanPhone(" + id + "," + JSONObject.quote(body) + "):0", null)));
+        Update.listen(json -> runOnUiThread(() -> web.evaluateJavascript("window.nanUpdate&&nanUpdate(" + json + ")", null)));
         box.addView(player.view, fill());
         View cover = new View(this); cover.setBackgroundColor(0xFF030D2B); box.addView(cover, fill());   // until the page has something to show, rather than black
         web = new WebView(this);
@@ -72,9 +78,9 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    @Override protected void onStop() { super.onStop(); player.sleep(); web.onPause(); }
-    @Override protected void onStart() { super.onStart(); web.onResume(); player.wake(); }
-    @Override protected void onDestroy() { super.onDestroy(); player.release(); web.destroy(); }
+    @Override protected void onStop() { super.onStop(); remote.close(); player.sleep(); web.onPause(); }
+    @Override protected void onStart() { super.onStart(); web.onResume(); player.wake(); if (!phones.isEmpty()) remote.open(phones); }
+    @Override protected void onDestroy() { super.onDestroy(); remote.close(); player.release(); web.destroy(); }
 
     /** Everything the shared app can ask of this device. */
     private final class Bridge {
@@ -96,6 +102,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pause() { runOnUiThread(() -> player.exo.pause()); }
         @JavascriptInterface public void seek(double t) { runOnUiThread(() -> player.exo.seekTo((long) (t * 1000))); }
         @JavascriptInterface public void track(String type, String id) { runOnUiThread(() -> player.track(type, id)); }
+        /** Lets phones in with this key and gives the address to show them, or with no key shuts the door. */
+        @JavascriptInterface public String phones(String secret) { phones = secret == null ? "" : secret; if (phones.isEmpty()) { remote.close(); return ""; } return remote.open(phones); }
+        @JavascriptInterface public void answer(int id, String body) { remote.answer(id, body); }
+        @JavascriptInterface public boolean canUpdate() { return Update.allowed(MainActivity.this); }
+        @JavascriptInterface public void allowUpdates() { runOnUiThread(() -> Update.permit(MainActivity.this)); }
+        @JavascriptInterface public void update(String url, String sum) { Update.start(getApplicationContext(), url, sum); }
+        @JavascriptInterface public void volume(int by) { ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC, by > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); }
         @JavascriptInterface public void leave() { runOnUiThread(MainActivity.this::finish); }
     }
 

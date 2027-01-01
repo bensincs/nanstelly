@@ -81,3 +81,11 @@ test('a silent stream is given up on, and the copy that worked is tried first ne
   } finally { tv.off(); globalThis.localStorage = was; }
 });
 test('text in the wrong alphabet is put right', async () => { const { mended } = await import('../src/xtream.js'); assert.equal(mended('New Yearâ€™s Eve'), 'New Year’s Eve'); assert.equal(mended('CafÃ© Ole'), 'Café Ole'); for (const s of ['Café', 'Âge tendre', 'TV2 Ã…', 'Château – Léa', 'São Paulo']) assert.equal(typeof mended(s), 'string'); assert.equal(mended('Château – Léa'), 'Château – Léa'); assert.equal(mended('Âge tendre'), 'Âge tendre'); });
+test('a newer version is spotted, and only a proper release counts', async () => {
+  const { newer, release } = await import('../src/update.js'); assert(newer('0.10.0', '0.9.2')); assert(newer('v1.0.0', '0.9.9')); assert(!newer('0.7.0', '0.7.0')); assert(!newer('0.6.9', '0.7.0'));
+  const a = { name: 'nans-telly.apk', digest: 'sha256:' + 'b'.repeat(64), browser_download_url: 'https://x/y.apk' }, j = { tag_name: 'v0.8.0', body: 'Hello\n- One **new** thing\r\n* Another\n', assets: [{ name: 'SHA256SUMS' }, a] };
+  assert.deepEqual(release(j), { version: '0.8.0', url: 'https://x/y.apk', sum: 'b'.repeat(64), notes: ['One new thing', 'Another'] }); assert.equal(release({ ...j, draft: true }), null); assert.equal(release({ ...j, assets: [{ ...a, digest: null }] }), null); assert.equal(release({ message: 'rate limited' }), null);
+});
+test('the sleep timer warns, then stops', async () => {
+  const { sleep } = await import('../src/sleep.js'), t = Date.now(); sleep.set(t + 30 * 6e4); assert.equal(sleep.left(t), '30 min'); sleep.look(t + 28 * 6e4); assert(!sleep.warned); sleep.look(t + 29.5 * 6e4); assert(sleep.warned && !sleep.asleep); sleep.look(t + 30 * 6e4); assert(sleep.asleep && !sleep.at); sleep.wake(); assert(!sleep.asleep); assert.equal(sleep.left(), '');
+});
